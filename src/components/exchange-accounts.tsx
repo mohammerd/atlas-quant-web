@@ -499,7 +499,7 @@ export function ExchangeAccounts() {
                     <li>Account key: set permission type to <strong>Read-only</strong> and select <strong>UTA management</strong> only. Atlas uses it for account settings and balances.</li>
                     <li>Trading key: set permission type to <strong>Read &amp; write</strong> and select <strong>UTA trade</strong> only. Atlas uses it for order placement, cancellation and order/fill reads.</li>
                     <li>Do not select withdrawals, futures-copy permissions or UTA management write. Both keys must be IP-whitelisted and belong to the same Bitget UID.</li>
-                    <li>Bitget requires an IP whitelist. The hosted Vercel deployment needs a stable outbound IP before live Bitget requests will pass the exchange's IP check.</li>
+                    <li>Bitget requires an IP whitelist. The hosted Vercel deployment needs a stable outbound IP before live Bitget requests will pass the exchange&apos;s IP check.</li>
                   </ul>
                 </>
               )}
