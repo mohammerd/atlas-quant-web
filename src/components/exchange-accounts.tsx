@@ -383,8 +383,8 @@ export function ExchangeAccounts() {
       <section className="exchange-safety-panel">
         <div className="exchange-safety-icon"><ShieldCheck size={20} aria-hidden="true" /></div>
         <div>
-          <strong>Read-only account access</strong>
-          <p>Atlas checks the exchange key permissions before saving it and again before account reads. Order creation, cancellation, transfers and withdrawals are not available through these connections.</p>
+          <strong>Read + Spot trading access</strong>
+          <p>Atlas verifies the exchange key before saving it and before private account operations. The credential is scoped to Spot order placement and cancellation only through the separate execution gates. Transfers and withdrawals are not supported.</p>
         </div>
       </section>
 
@@ -435,8 +435,8 @@ export function ExchangeAccounts() {
                 <>
                   <strong>Binance key requirements</strong>
                   <ul>
-                    <li>Create a dedicated HMAC key for Atlas with read access only.</li>
-                    <li>Disable Spot/Margin trading, Futures, transfers and withdrawals.</li>
+                    <li>Create a dedicated HMAC key for Atlas with Reading and Spot & Margin Trading enabled.</li>
+                    <li>Restrict the key to a trusted server IP. Keep withdrawals, internal transfers, universal transfers, margin borrowing, Futures and Options disabled.</li>
                     <li>Do not reuse a key used by another bot. Atlas verifies the key restrictions before connecting.</li>
                   </ul>
                 </>
@@ -444,9 +444,9 @@ export function ExchangeAccounts() {
                 <>
                   <strong>Bitget UTA key requirements</strong>
                   <ul>
-                    <li>Use UTA, read-only mode, and UTA management read permission for balances.</li>
-                    <li>Add UTA trade read-only permission only if you also want open orders and fills.</li>
-                    <li>Do not enable trading write, transfers, withdrawals or copy-trading permissions.</li>
+                    <li>Use UTA with read-and-write permission, UTA management and UTA trade scopes.</li>
+                    <li>Enable UTA trade read/write for Spot order placement/cancellation and activity reads.</li>
+                    <li>Do not enable withdrawals or futures-copy permissions. Atlas only exposes UTA Spot order routes, not account-setting writes.</li>
                     <li>Bitget requires an IP whitelist. The hosted Vercel deployment currently uses dynamic egress, so you may need a fixed-egress deployment before this key can connect reliably.</li>
                   </ul>
                 </>
@@ -511,9 +511,9 @@ export function ExchangeAccounts() {
                   </div>
 
                   <div className="exchange-permission-chips">
-                    <span><ShieldCheck size={13} /> Read-only key</span>
-                    <span>Trading disabled</span>
-                    <span>Withdrawals disabled</span>
+                    <span><ShieldCheck size={13} /> Read + Spot orders</span>
+                    <span>Spot order access</span>
+                    <span>Withdrawals excluded</span>
                     {connection.exchange === "bitget_uta" ? (
                       <span>IP whitelist {connection.permission_summary.ip_whitelist_configured ? "configured" : "missing"}</span>
                     ) : (
