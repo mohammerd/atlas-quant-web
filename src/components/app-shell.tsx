@@ -254,7 +254,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="topbar-right">
             <span className="environment-label" role="status">
               <span className="environment-dot" />
-              Preview environment
+              Market workspace
             </span>
             <ThemeToggle />
           </div>
