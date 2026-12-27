@@ -57,14 +57,14 @@ const metrics = [
   },
   {
     label: "Live market feeds",
-    value: "None",
-    detail: "No streaming live price feed is connected to this dashboard",
+    value: "Public spot",
+    detail: "Binance and Bitget public spot market data is available in Markets",
     icon: Activity
   },
   {
-    label: "Broker connections",
-    value: "None",
-    detail: "No broker account, live order or funds-transfer connection exists",
+    label: "Private exchange accounts",
+    value: "Not linked",
+    detail: "Connect an owner-controlled API key to view private balances and activity",
     icon: LockKeyhole
   }
 ];
@@ -75,17 +75,17 @@ export default function OverviewPage() {
       <PageHeader
         eyebrow="Atlas / Research desk"
         title="Research overview"
-        description="A focused workspace for market data, quantitative experiments and controlled paper portfolios."
+        description="Review quantitative experiments and data quality alongside the live spot market terminal."
         action={<StatusChip tone="neutral">Local research preview</StatusChip>}
       />
 
       <section className="overview-hero" aria-labelledby="overview-hero-title">
         <div className="overview-hero-copy">
           <p className="overview-hero-eyebrow">ATLAS QUANT · RESEARCH ENVIRONMENT</p>
-          <h2 id="overview-hero-title">Build conviction from evidence.</h2>
+          <h2 id="overview-hero-title">Build conviction from live market evidence.</h2>
           <p className="overview-hero-description">
-            Bring data integrity, repeatable experiments and risk-aware paper portfolios into one
-            disciplined research workflow. No live execution. No borrowed capital.
+            Bring live market data, reproducible experiments and risk-aware portfolio research into one
+            disciplined workspace. Live execution remains separately gated.
           </p>
           <div className="overview-hero-actions">
             <Link href="/experiments" className="button-primary">Open experiments <ArrowUpRight size={15} /></Link>
@@ -106,7 +106,7 @@ export default function OverviewPage() {
             </div>
             <StatusChip tone="neutral">Preview</StatusChip>
           </div>
-          <div className="overview-environment-row"><span>Market data</span><strong>Read-only adapters</strong></div>
+          <div className="overview-environment-row"><span>Market data</span><strong>Binance / Bitget public spot</strong></div>
           <div className="overview-environment-row"><span>Research engine</span><strong>Python CLI</strong></div>
           <div className="overview-environment-row"><span>Paper ledger</span><strong>Local SQLite</strong></div>
           <div className="overview-environment-row">
@@ -114,7 +114,7 @@ export default function OverviewPage() {
             <strong className="environment-disabled"><LockKeyhole size={13} /> Disabled</strong>
           </div>
           <p className="overview-environment-note">
-            Dashboard data routes are development-only and are not exposed as a production service.
+            Market candles are live public exchange data; private account and execution services are separate release milestones.
           </p>
         </aside>
       </section>
@@ -138,7 +138,7 @@ export default function OverviewPage() {
 
       <div className="overview-content-grid">
         <div className="overview-main-column">
-          <Panel title="Research lifecycle" subtitle="Follow the same sequence from raw market data to an inspected paper result.">
+          <Panel title="Research lifecycle" subtitle="Follow the same sequence from validated data to an inspected research result.">
             <ol className="workflow-list">
               {workflow.map((step) => (
                 <li className="workflow-step" key={step.number}>
@@ -234,8 +234,8 @@ export default function OverviewPage() {
       </div>
 
       <footer className="page-footer">
-        <span><strong>Atlas Quant</strong> · Research-first, paper-only workspace</span>
-        <span>No live prices · No broker connection · No order execution</span>
+        <span><strong>Atlas Quant</strong> · Live market data and quantitative research</span>
+        <span>Private account access and live order execution are separate milestones</span>
       </footer>
     </>
   );
