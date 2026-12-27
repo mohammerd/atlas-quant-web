@@ -9,7 +9,6 @@ import {
   Database,
   FlaskConical,
   LayoutDashboard,
-  LockKeyhole,
   Menu,
   Wallet,
   ScrollText,
