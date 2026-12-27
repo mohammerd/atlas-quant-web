@@ -121,7 +121,7 @@ function MarketCandleChart({
 
     const chart = createChart(container, {
       width: container.clientWidth,
-      height: 430,
+      height: container.clientHeight || 430,
       layout: {
         background: { type: ColorType.Solid, color: "#101a22" },
         textColor: "#93a4b0",
@@ -154,8 +154,11 @@ function MarketCandleChart({
     seriesRef.current = series;
 
     const observer = new ResizeObserver((entries) => {
-      const width = entries[0]?.contentRect.width;
-      if (width && width > 0) chart.applyOptions({ width });
+      const bounds = entries[0]?.contentRect;
+      if (!bounds) return;
+      const width = Math.floor(bounds.width);
+      const height = Math.floor(bounds.height);
+      if (width > 0 && height > 0) chart.applyOptions({ width, height });
     });
     observer.observe(container);
 
@@ -337,6 +340,11 @@ export function MarketTerminal() {
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
+
+    // Never carry one venue's market snapshot into another venue's view.
+    setTickers([]);
+    setUpdatedAt(null);
+    setTickerError("");
 
     async function loadTickers() {
       try {
