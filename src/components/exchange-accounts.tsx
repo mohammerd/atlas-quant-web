@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -224,8 +224,6 @@ export function ExchangeAccounts() {
     return () => { active = false; };
   }, [apiFetch, isPending, session?.user]);
 
-  const connectedIds = useMemo(() => new Set(connections.map((item) => item.id)), [connections]);
-
   async function handleConnect(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!workspace) return;
@@ -277,6 +275,12 @@ export function ExchangeAccounts() {
       setSnapshots((items) => ({ ...items, [connectionId]: result.account }));
       if (showNotice) setNotice({ kind: "success", message: `${providerLabel(result.connection.exchange)} account refreshed.` });
     } catch (error) {
+      setSnapshots((items) => {
+        const next = { ...items };
+        delete next[connectionId];
+        return next;
+      });
+      await loadConnections(workspace.id).catch(() => undefined);
       if (showNotice) setNotice({ kind: "error", message: error instanceof Error ? error.message : "Account refresh failed." });
     } finally {
       setBusy(null);
@@ -621,7 +625,14 @@ export function ExchangeAccounts() {
                       <input
                         aria-label={`Activity symbol for ${connection.label}`}
                         value={activitySymbols[connection.id] ?? DEFAULT_SYMBOL}
-                        onChange={(event) => setActivitySymbols((items) => ({ ...items, [connection.id]: event.target.value.toUpperCase() }))}
+                        onChange={(event) => {
+                          setActivitySymbols((items) => ({ ...items, [connection.id]: event.target.value.toUpperCase() }));
+                          setActivities((items) => {
+                            const next = { ...items };
+                            delete next[connection.id];
+                            return next;
+                          });
+                        }}
                         maxLength={20}
                         pattern="[A-Z0-9]{5,20}"
                       />
