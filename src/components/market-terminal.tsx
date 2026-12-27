@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CandlestickSeries,
   ColorType,
@@ -86,7 +86,7 @@ function bitgetChannel(interval: Interval): string {
   return channels[interval];
 }
 
-function mapCandle(row: string[], interval: Interval): CandlestickData<UTCTimestamp> {
+function mapCandle(row: string[]): CandlestickData<UTCTimestamp> {
   const time = Math.floor(Number(row[0]) / 1000) as UTCTimestamp;
   return {
     time,
@@ -265,7 +265,7 @@ function MarketCandleChart({
             }
           } else if (Array.isArray(payload.data) && payload.data.length > 0) {
             const row = payload.data[0] as string[];
-            if (Array.isArray(row)) candle = mapCandle(row, interval);
+            if (Array.isArray(row)) candle = mapCandle(row);
           }
 
           if (candle && Number.isFinite(candle.close) && candle.close > 0) {
@@ -373,7 +373,7 @@ export function MarketTerminal() {
     };
   }, [exchange]);
 
-  const handleLivePrice = (price: number) => setLivePrice(price);
+  const handleLivePrice = useCallback((nextPrice: number) => setLivePrice(nextPrice), []);
   const price = livePrice ?? activeTicker?.last_price ?? null;
   const selectedAsset = WATCHLIST.find((asset) => asset.symbol === symbol);
 
