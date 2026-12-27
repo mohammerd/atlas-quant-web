@@ -7,11 +7,11 @@ import "./design-system.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "Atlas | Research Workspace",
+    default: "Atlas | Live Markets",
     template: "%s | Atlas"
   },
   description:
-    "A disciplined quantitative research workspace for market data, experiments and cash-funded paper portfolios."
+    "An AI-native quantitative trading platform with live spot market data, portfolio intelligence and autonomous research."
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {

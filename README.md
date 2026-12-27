@@ -1,6 +1,6 @@
 # Atlas Quant Web
 
-This repository contains the independent Next.js frontend for [Atlas Quant](https://github.com/mohammerd/atlas-quant).
+This repository contains the Next.js trading and research interface for [Atlas Quant](https://github.com/mohammerd/atlas-quant). The Markets workspace is the primary landing page.
 
 The quantitative engine, FastAPI backend, Neon PostgreSQL access, migrations, risk controls and provider integrations are maintained in the separate [backend repository](https://github.com/mohammerd/atlas-quant).
 
@@ -45,6 +45,8 @@ Set `ATLAS_API_URL` separately for Preview and Production so each frontend envir
 - The frontend does not connect directly to Neon PostgreSQL.
 - Local dataset and experiment-artifact routes are development-only; they are disabled in deployed environments until replaced with authenticated API endpoints.
 - For local development with the backend checked out beside this repository, set `ATLAS_DATA_INVENTORY_PATH=../atlas-quant/.atlas/dataset-inventory.json` and `ATLAS_RUNS_DIR=../atlas-quant/.atlas/runs` in `.env.local`. Adjust the paths if your checkout directories are arranged differently. These are server-only local file paths, not browser variables.
+- The `/markets` workspace reads real public Binance Spot and Bitget Spot tickers and historical candles through the backend `/api/v1/markets` endpoints, then consumes public exchange candlestick WebSocket updates. Public market data does not require exchange credentials.
+- Private account balances and order history are not yet connected to the hosted dashboard. The current Binance/Bitget private clients are read-only source implementations; there is no production account-key onboarding, live order adapter, live ledger or automated execution worker yet.
 - The current API integration does not mean live order execution is implemented or safe. Check the backend's current capabilities and release gates before enabling any trading workflow.
 
 See the backend's [API documentation](https://github.com/mohammerd/atlas-quant/blob/main/docs/API_BACKEND.md), [dashboard architecture](https://github.com/mohammerd/atlas-quant/blob/main/docs/DASHBOARD_ARCHITECTURE.md), and [V1 release checklist](https://github.com/mohammerd/atlas-quant/blob/main/docs/V1_RELEASE_CHECKLIST.md).

@@ -5,7 +5,7 @@ test.describe("mobile navigation accessibility", () => {
 
   test.beforeEach(async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByRole("heading", { name: "Research overview" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Markets", exact: true })).toBeVisible();
   });
 
   test("opens as a modal drawer and closes with Escape while restoring focus", async ({ page }) => {
@@ -65,7 +65,7 @@ test.describe("mobile navigation accessibility", () => {
   });
 
   test("keeps primary routes within a narrow mobile viewport", async ({ page }) => {
-    const routes = ["/", "/datasets", "/experiments", "/paper", "/compliance", "/audit"];
+    const routes = ["/", "/markets", "/overview", "/datasets", "/experiments", "/paper", "/compliance", "/audit"];
 
     for (const route of routes) {
       await page.goto(route);
@@ -87,4 +87,16 @@ test.describe("mobile navigation accessibility", () => {
     await expect(page.getByText("Paper only · no live orders")).toBeVisible();
     await expect(page.getByText(/each saved row is a separate replay/i)).toBeVisible();
   });
+});
+
+
+test("opens the live market terminal with exchange and candle controls", async ({ page }) => {
+  await page.goto("/markets");
+
+  await expect(page.getByRole("heading", { name: "Markets", exact: true })).toBeVisible();
+  await expect(page.getByLabel("Market source")).toHaveValue("binance");
+  await expect(page.getByRole("button", { name: /BTC/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /ETH/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "5m", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "1h", exact: true })).toBeVisible();
 });
