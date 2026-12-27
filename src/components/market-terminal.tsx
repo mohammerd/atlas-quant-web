@@ -389,6 +389,9 @@ export function MarketTerminal() {
             <label htmlFor="market-exchange">Market source</label>
             <select id="market-exchange" value={exchange} onChange={(event) => {
               setExchange(event.target.value as Exchange);
+              setTickers([]);
+              setUpdatedAt(null);
+              setTickerError("");
               setLivePrice(null);
             }}>
               <option value="binance">Binance Spot</option>
