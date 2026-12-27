@@ -22,5 +22,7 @@ export default auth?.middleware({
 }) ?? authNotConfigured;
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"]
+  // FastAPI verifies its own bearer tokens and authorization. Do not redirect
+  // API requests to the sign-in page before the same-origin rewrite runs.
+  matcher: ["/((?!api/v1|_next/static|_next/image|favicon.ico).*)"]
 };

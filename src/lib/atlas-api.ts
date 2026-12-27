@@ -1,24 +1,34 @@
 const LOCAL_API_BASE_URL = "http://127.0.0.1:8000";
 
 /**
- * Resolve the separately deployed Atlas API origin.
- * NEXT_PUBLIC_ATLAS_API_URL is deliberately an origin/base URL, not an API path.
+ * Resolve the API origin for server-side requests.
+ * Browser requests use relative URLs and are proxied by next.config.ts so the
+ * frontend and backend share one public origin.
  */
 export function atlasApiBaseUrl(): string {
-  const configured = process.env.NEXT_PUBLIC_ATLAS_API_URL?.trim();
+  if (typeof window !== "undefined") {
+    return "";
+  }
+
+  const configured = process.env.ATLAS_API_URL?.trim();
 
   if (configured) {
-    return configured.replace(/\/+$/, "");
+    let normalized = configured;
+    while (normalized.endsWith("/")) {
+      normalized = normalized.slice(0, -1);
+    }
+    return normalized;
   }
 
   if (process.env.NODE_ENV === "development") {
     return LOCAL_API_BASE_URL;
   }
 
-  throw new Error("NEXT_PUBLIC_ATLAS_API_URL is not configured.");
+  throw new Error("ATLAS_API_URL is not configured.");
 }
 
 export function atlasApiUrl(path: string): string {
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
-  return `${atlasApiBaseUrl()}${normalizedPath}`;
+  const baseUrl = atlasApiBaseUrl();
+  return baseUrl ? `${baseUrl}${normalizedPath}` : normalizedPath;
 }
