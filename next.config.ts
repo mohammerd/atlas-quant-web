@@ -15,7 +15,7 @@ const nextConfig: NextConfig = {
         ? DEFAULT_PRODUCTION_API_ORIGIN
         : LOCAL_API_ORIGIN);
 
-    const normalizedOrigin = apiOrigin.replace(/\\/+$/, "");
+    const normalizedOrigin = apiOrigin.replace(/\/+$/, "");
     const parsedOrigin = new URL(normalizedOrigin);
 
     if (!["http:", "https:"].includes(parsedOrigin.protocol)) {
