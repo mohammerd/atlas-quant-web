@@ -314,7 +314,7 @@ function MarketCandleChart({
       {historyLoading ? <div className="market-chart-message">Loading 500 historical candles…</div> : null}
       {historyError ? <div className="market-chart-error">{historyError}</div> : null}
       <div className="market-chart-footnote">
-        Live candle updates come directly from the selected exchange's public spot stream. This is market data, not an account connection.
+        Live candle updates come directly from the selected exchange public spot stream. This is market data, not an account connection.
       </div>
     </section>
   );
