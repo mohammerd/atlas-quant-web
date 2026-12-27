@@ -44,6 +44,7 @@ Set the API URL separately for Preview and Production when the backend uses diff
 
 - The frontend does not connect directly to Neon PostgreSQL.
 - Local dataset and experiment-artifact routes are development-only; they are disabled in deployed environments until replaced with authenticated API endpoints.
+- For local development with the backend checked out beside this repository, set `ATLAS_DATA_INVENTORY_PATH=../atlas-quant/.atlas/dataset-inventory.json` and `ATLAS_RUNS_DIR=../atlas-quant/.atlas/runs` in `.env.local`. Adjust the paths if your checkout directories are arranged differently. These are server-only local file paths, not browser variables.
 - The current API integration does not mean live order execution is implemented or safe. Check the backend's current capabilities and release gates before enabling any trading workflow.
 
 See the backend's [API documentation](https://github.com/mohammerd/atlas-quant/blob/main/docs/API_BACKEND.md), [dashboard architecture](https://github.com/mohammerd/atlas-quant/blob/main/docs/DASHBOARD_ARCHITECTURE.md), and [V1 release checklist](https://github.com/mohammerd/atlas-quant/blob/main/docs/V1_RELEASE_CHECKLIST.md).
