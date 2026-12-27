@@ -4,6 +4,7 @@ import { getNeonAuth } from "@/lib/auth/server";
 const auth = getNeonAuth();
 
 function authNotConfigured(_request: NextRequest) {
+  void _request;
   // CI browser tests run without Neon credentials. Keep the bypass explicitly
   // scoped to the local Playwright server; deployed environments remain fail-closed.
   if (process.env.ATLAS_E2E_TEST_MODE === "1") {
