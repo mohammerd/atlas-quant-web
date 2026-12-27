@@ -113,7 +113,7 @@ function MarketCandleChart({
   const seriesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historyError, setHistoryError] = useState("");
-  const [streamStatus, setStreamStatus] = useState<"connecting" | "live" | "reconnecting">("connecting");
+  const [streamStatus, setStreamStatus] = useState<"connecting" | "connected" | "live" | "reconnecting">("connecting");
 
   useEffect(() => {
     const container = containerRef.current;
@@ -225,7 +225,7 @@ function MarketCandleChart({
 
     const connect = () => {
       if (!active) return;
-      setStreamStatus((current) => current === "live" ? "reconnecting" : "connecting");
+      setStreamStatus("connecting");
       const url = exchange === "binance"
         ? `wss://stream.binance.com:9443/ws/${symbol.toLowerCase()}@kline_${interval}`
         : "wss://ws.bitget.com/v2/ws/public";
@@ -234,7 +234,7 @@ function MarketCandleChart({
 
       socket.onopen = () => {
         if (!active) return;
-        setStreamStatus("live");
+        setStreamStatus("connected");
         if (exchange === "bitget") {
           socket?.send(JSON.stringify({
             op: "subscribe",
@@ -270,6 +270,7 @@ function MarketCandleChart({
 
           if (candle && Number.isFinite(candle.close) && candle.close > 0) {
             seriesRef.current?.update(candle);
+            setStreamStatus("live");
             onLivePrice(candle.close);
           }
         } catch {
@@ -308,7 +309,7 @@ function MarketCandleChart({
         </div>
         <span className={`market-stream-status ${streamStatus}`}>
           <span className="market-stream-dot" />
-          {streamStatus === "live" ? "LIVE STREAM" : streamStatus === "connecting" ? "CONNECTING" : "RECONNECTING"}
+          {streamStatus === "live" ? "LIVE STREAM" : streamStatus === "connected" ? "CONNECTED · WAITING FOR CANDLE" : streamStatus === "connecting" ? "CONNECTING" : "RECONNECTING"}
         </span>
       </div>
       <div className="market-chart-canvas" ref={containerRef} />
