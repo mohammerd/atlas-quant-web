@@ -15,10 +15,13 @@ const nextConfig: NextConfig = {
         ? DEFAULT_PRODUCTION_API_ORIGIN
         : LOCAL_API_ORIGIN);
 
-    const normalizedOrigin = apiOrigin.replace(/\/+$/, "");
-    const parsedOrigin = new URL(normalizedOrigin);
+    let normalizedOrigin = apiOrigin;
+    while (normalizedOrigin.endsWith("/")) {
+      normalizedOrigin = normalizedOrigin.slice(0, -1);
+    }
 
-    if (!["http:", "https:"].includes(parsedOrigin.protocol)) {
+    const parsedOrigin = new URL(normalizedOrigin);
+    if (parsedOrigin.protocol !== "http:" && parsedOrigin.protocol !== "https:") {
       throw new Error("ATLAS_API_URL must use HTTP or HTTPS.");
     }
 
