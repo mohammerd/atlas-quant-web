@@ -32,6 +32,8 @@ type Connection = {
     withdrawals?: boolean;
     transfers?: boolean;
     trading?: boolean;
+    spot_trading?: boolean;
+    signature_type?: "hmac" | "ed25519";
     trade_permission?: boolean;
     permissions?: string[];
   };
@@ -154,6 +156,7 @@ export function ExchangeAccounts() {
   const [notice, setNotice] = useState<Notice | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [exchange, setExchange] = useState<Exchange>("binance_spot");
+  const [binanceKeyType, setBinanceKeyType] = useState<"hmac" | "ed25519">("ed25519");
   const [label, setLabel] = useState("Binance Spot");
   const [apiKey, setApiKey] = useState("");
   const [apiSecret, setApiSecret] = useState("");
@@ -236,6 +239,7 @@ export function ExchangeAccounts() {
         api_key: apiKey,
         api_secret: apiSecret
       };
+      if (exchange === "binance_spot") body.binance_key_type = binanceKeyType;
       if (exchange === "bitget_uta") body.api_passphrase = apiPassphrase;
       const created = await apiFetch<Connection>(
         `/api/v1/workspaces/${workspace.id}/exchange-connections`,
@@ -416,13 +420,31 @@ export function ExchangeAccounts() {
                 <input value={label} onChange={(event) => setLabel(event.target.value)} maxLength={80} required />
               </label>
             </div>
+            {exchange === "binance_spot" ? (
+              <label>
+                Binance API key type
+                <select value={binanceKeyType} onChange={(event) => setBinanceKeyType(event.target.value as "hmac" | "ed25519")}>
+                  <option value="ed25519">Self-generated Ed25519 (recommended)</option>
+                  <option value="hmac">System-generated HMAC (requires trusted IP)</option>
+                </select>
+              </label>
+            ) : null}
             <label>
               API key
               <input type="password" autoComplete="off" spellCheck={false} value={apiKey} onChange={(event) => setApiKey(event.target.value)} required minLength={8} maxLength={256} />
             </label>
             <label>
-              API secret
-              <input type="password" autoComplete="new-password" value={apiSecret} onChange={(event) => setApiSecret(event.target.value)} required minLength={8} maxLength={256} />
+              {exchange === "binance_spot" && binanceKeyType === "ed25519" ? "Ed25519 private key (PEM)" : "API secret"}
+              <textarea
+                rows={exchange === "binance_spot" && binanceKeyType === "ed25519" ? 4 : 1}
+                autoComplete="new-password"
+                spellCheck={false}
+                value={apiSecret}
+                onChange={(event) => setApiSecret(event.target.value)}
+                required
+                minLength={8}
+                maxLength={256}
+              />
             </label>
             {exchange === "bitget_uta" ? (
               <label>
@@ -435,8 +457,9 @@ export function ExchangeAccounts() {
                 <>
                   <strong>Binance key requirements</strong>
                   <ul>
-                    <li>Create a dedicated HMAC key for Atlas with Reading and Spot & Margin Trading enabled.</li>
-                    <li>Restrict the key to a trusted server IP. Keep withdrawals, internal transfers, universal transfers, margin borrowing, Futures and Options disabled.</li>
+                    <li>Preferred: create a self-generated Ed25519 key in Binance API Management and paste its PEM private key here. Enable Reading and Spot & Margin Trading.</li>
+                    <li>Alternative: use a system-generated HMAC key with trusted-IP restriction. Atlas will reject unrestricted HMAC trading keys.</li>
+                    <li>Keep withdrawals, internal transfers, universal transfers, margin borrowing, Futures and Options disabled.</li>
                     <li>Do not reuse a key used by another bot. Atlas verifies the key restrictions before connecting.</li>
                   </ul>
                 </>
@@ -514,6 +537,7 @@ export function ExchangeAccounts() {
                     <span><ShieldCheck size={13} /> Read + Spot orders</span>
                     <span>Spot order access</span>
                     <span>Withdrawals excluded</span>
+                    {connection.exchange === "binance_spot" ? <span>{connection.permission_summary.signature_type === "ed25519" ? "Ed25519 key" : "HMAC key"}</span> : null}
                     {connection.exchange === "bitget_uta" ? (
                       <span>IP whitelist {connection.permission_summary.ip_whitelist_configured ? "configured" : "missing"}</span>
                     ) : (
