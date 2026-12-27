@@ -10,7 +10,7 @@ The quantitative engine, FastAPI backend, Neon PostgreSQL access, migrations, ri
 - **Backend:** FastAPI deployed separately from this repository.
 - **Database:** Neon PostgreSQL. Only the backend connects directly to the database.
 - **Authentication:** Neon Managed Better Auth in the frontend; the backend independently verifies short-lived bearer tokens and enforces authorization.
-- **API:** The frontend calls the backend's versioned `/api/v1` endpoints over HTTPS.
+- **API:** The browser calls same-origin `/api/v1` routes. Next.js rewrites proxy those requests internally to the separately deployed FastAPI service, so users need only one public application URL.
 
 ## Local development
 
@@ -22,7 +22,7 @@ npm install
 npm run dev
 ```
 
-Set `NEXT_PUBLIC_ATLAS_API_URL` to the backend's base URL. For local development, this can be `http://127.0.0.1:8000`. Do not append `/api/v1`; the frontend client adds endpoint paths.
+Set `ATLAS_API_URL` to the backend origin. For local development, use `http://127.0.0.1:8000`. Do not append `/api/v1`; the Next.js rewrite adds that path. The variable is server-side only and must not use the `NEXT_PUBLIC_` prefix.
 
 Set `NEON_AUTH_BASE_URL` and `NEON_AUTH_COOKIE_SECRET` for the Neon Auth instance used by the frontend. Keep the cookie secret private. Never put database URLs, JWT signing keys or exchange credentials in `NEXT_PUBLIC_*` variables.
 
@@ -34,11 +34,11 @@ Configure:
 
 | Variable | Purpose |
 | --- | --- |
-| `NEXT_PUBLIC_ATLAS_API_URL` | Public base URL of the separately deployed FastAPI backend, e.g. `https://atlas-quant-mu.vercel.app` |
+| `ATLAS_API_URL` | Private server-side origin of the matching FastAPI deployment, e.g. `https://atlas-quant-mu.vercel.app` |
 | `NEON_AUTH_BASE_URL` | Neon Managed Better Auth endpoint for the selected Neon branch |
 | `NEON_AUTH_COOKIE_SECRET` | Random secret of at least 32 characters used to sign Auth cookies |
 
-Set the API URL separately for Preview and Production when the backend uses different environments. Configure the backend's `ATLAS_CORS_ORIGINS` with the exact frontend origin(s). The API must independently verify identity and permissions.
+Set `ATLAS_API_URL` separately for Preview and Production so each frontend environment talks to the matching backend environment. The public browser URL remains the frontend domain; API traffic is proxied internally under `/api/v1`. Configure Neon Auth trusted origins for the frontend's public domain. The API must independently verify identity and permissions.
 
 ## Important boundaries
 
