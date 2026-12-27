@@ -13,7 +13,11 @@ export function atlasApiBaseUrl(): string {
   const configured = process.env.ATLAS_API_URL?.trim();
 
   if (configured) {
-    return configured.replace(/\/+$/, "");
+    let normalized = configured;
+    while (normalized.endsWith("/")) {
+      normalized = normalized.slice(0, -1);
+    }
+    return normalized;
   }
 
   if (process.env.NODE_ENV === "development") {
