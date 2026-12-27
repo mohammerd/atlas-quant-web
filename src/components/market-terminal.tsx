@@ -427,7 +427,12 @@ export function MarketTerminal() {
           })}
         </div>
         <div className="market-feed-footer">
-          <span><span className="market-feed-live-dot" /> Public exchange feed</span>
+          <span>
+            <span className={`market-feed-live-dot ${tickerError ? "error" : updatedAt ? "active" : "pending"}`} />
+            {tickerError
+              ? tickers.length ? "LAST SNAPSHOT · REFRESH FAILED" : "PUBLIC FEED UNAVAILABLE"
+              : updatedAt ? "PUBLIC TICKER SNAPSHOT" : "CONNECTING TO PUBLIC FEED"}
+          </span>
           <span>{updatedAt ? `Ticker snapshot ${new Date(updatedAt).toLocaleTimeString()}` : "Waiting for ticker data"}</span>
         </div>
         {tickerError ? <p className="market-ticker-error">{tickerError}</p> : null}
