@@ -9,6 +9,7 @@ import {
   Database,
   FlaskConical,
   LayoutDashboard,
+  Link2,
   Menu,
   Wallet,
   ScrollText,
@@ -26,7 +27,8 @@ const navigation = [
       { href: "/overview", label: "Research overview", icon: LayoutDashboard },
       { href: "/datasets", label: "Datasets", icon: Database },
       { href: "/experiments", label: "Experiments", icon: FlaskConical },
-      { href: "/paper", label: "Paper portfolio", icon: Wallet }
+      { href: "/paper", label: "Paper portfolio", icon: Wallet },
+      { href: "/accounts", label: "Exchange accounts", icon: Link2 }
     ]
   },
   {
