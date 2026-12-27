@@ -3152,6 +3152,8 @@ a:focus-visible {
 .market-feed-footer { display: flex; justify-content: space-between; gap: 12px; margin-top: 13px; color: #9db1aa; font-size: 10px; }
 .market-feed-footer > span:first-child { display: inline-flex; align-items: center; gap: 7px; }
 .market-feed-live-dot,.market-stream-dot { width: 7px; height: 7px; flex: 0 0 auto; border-radius: 50%; background: #24bd8c; box-shadow: 0 0 0 3px rgb(36 189 140 / 13%); }
+.market-feed-live-dot.pending { background: #c59b59; box-shadow: 0 0 0 3px rgb(197 155 89 / 12%); }
+.market-feed-live-dot.error { background: #d76a76; box-shadow: 0 0 0 3px rgb(215 106 118 / 13%); }
 .market-ticker-error { margin: 10px 0 0; color: #ffc1c2; font-size: 11px; }
 .market-detail-toolbar {
   display: flex; align-items: center; gap: 23px; border: 1px solid var(--line);
