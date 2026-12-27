@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Activity,
   ChartNoAxesCombined,
   Database,
   FlaskConical,
@@ -22,7 +23,8 @@ const navigation = [
   {
     label: "Workspace",
     items: [
-      { href: "/", label: "Overview", icon: LayoutDashboard },
+      { href: "/markets", label: "Markets", icon: Activity },
+      { href: "/overview", label: "Research overview", icon: LayoutDashboard },
       { href: "/datasets", label: "Datasets", icon: Database },
       { href: "/experiments", label: "Experiments", icon: FlaskConical },
       { href: "/paper", label: "Paper portfolio", icon: Wallet }
@@ -60,7 +62,7 @@ function Sidebar({
       aria-labelledby="atlas-sidebar-title"
     >
       <div className="sidebar-brand-row">
-        <Link href="/" className="brand" onClick={onNavigate}>
+        <Link href="/markets" className="brand" onClick={onNavigate}>
           <span className="brand-mark">
             <ChartNoAxesCombined size={19} strokeWidth={1.9} aria-hidden="true" />
           </span>
@@ -120,10 +122,10 @@ function Sidebar({
 
       <section className="execution-card" aria-label="Execution boundary">
         <div className="execution-title">
-          <LockKeyhole size={14} aria-hidden="true" /> Research-only access
+          <Activity size={14} aria-hidden="true" /> Public market data
         </div>
         <p className="execution-copy">
-          No broker connection, order routing or movement of funds is available in this workspace.
+          Live public spot prices and candles are separate from private exchange-account access and order execution.
         </p>
       </section>
 
