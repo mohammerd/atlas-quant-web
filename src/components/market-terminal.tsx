@@ -323,7 +323,7 @@ function MarketCandleChart({
 export function MarketTerminal() {
   const [exchange, setExchange] = useState<Exchange>("binance");
   const [symbol, setSymbol] = useState<(typeof WATCHLIST)[number]["symbol"]>("BTCUSDT");
-  const [interval, setInterval] = useState<Interval>("1m");
+  const [interval, setChartInterval] = useState<Interval>("1m");
   const [tickers, setTickers] = useState<Ticker[]>([]);
   const [tickerError, setTickerError] = useState("");
   const [updatedAt, setUpdatedAt] = useState<number | null>(null);
@@ -461,7 +461,7 @@ export function MarketTerminal() {
                 type="button"
                 className={interval === item ? "active" : ""}
                 key={item}
-                onClick={() => setInterval(item)}
+                onClick={() => setChartInterval(item)}
               >
                 {item}
               </button>
