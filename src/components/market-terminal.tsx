@@ -341,11 +341,6 @@ export function MarketTerminal() {
     let active = true;
     const controller = new AbortController();
 
-    // Never carry one venue's market snapshot into another venue's view.
-    setTickers([]);
-    setUpdatedAt(null);
-    setTickerError("");
-
     async function loadTickers() {
       try {
         const query = new URLSearchParams({
