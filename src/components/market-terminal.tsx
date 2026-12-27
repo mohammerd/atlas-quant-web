@@ -200,8 +200,6 @@ function MarketCandleChart({
         }));
         seriesRef.current?.setData(data);
         chartRef.current?.timeScale().fitContent();
-        const latest = body.candles.at(-1);
-        if (latest) onLivePrice(latest.close);
       } catch (cause) {
         if (!active || (cause instanceof DOMException && cause.name === "AbortError")) return;
         setHistoryError(cause instanceof Error ? cause.message : "Could not load market history.");
