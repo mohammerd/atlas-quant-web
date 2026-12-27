@@ -36,6 +36,23 @@ type Connection = {
     signature_type?: "hmac" | "ed25519";
     trade_permission?: boolean;
     permissions?: string[];
+    same_account?: boolean;
+    account_key?: {
+      account_read?: boolean;
+      permType?: string;
+      permissions?: string[];
+      ip_whitelist_configured?: boolean;
+      withdraw_permission?: boolean;
+    };
+    trade_key?: {
+      spot_trading?: boolean;
+      permType?: string;
+      permissions?: string[];
+      ip_whitelist_configured?: boolean;
+      withdraw_permission?: boolean;
+      transfer_permission?: boolean;
+      management_write_scope?: boolean;
+    };
   };
   last_synced_at: string | null;
   created_at: string;
@@ -161,6 +178,9 @@ export function ExchangeAccounts() {
   const [apiKey, setApiKey] = useState("");
   const [apiSecret, setApiSecret] = useState("");
   const [apiPassphrase, setApiPassphrase] = useState("");
+  const [tradeApiKey, setTradeApiKey] = useState("");
+  const [tradeApiSecret, setTradeApiSecret] = useState("");
+  const [tradeApiPassphrase, setTradeApiPassphrase] = useState("");
   const [activitySymbols, setActivitySymbols] = useState<Record<string, string>>({});
 
   const getToken = useCallback(async () => {
@@ -239,8 +259,14 @@ export function ExchangeAccounts() {
         api_key: apiKey,
         api_secret: apiSecret
       };
-      if (exchange === "binance_spot") body.binance_key_type = binanceKeyType;
-      if (exchange === "bitget_uta") body.api_passphrase = apiPassphrase;
+      if (exchange === "binance_spot") {
+        body.binance_key_type = binanceKeyType;
+      } else {
+        body.api_passphrase = apiPassphrase;
+        body.trade_api_key = tradeApiKey;
+        body.trade_api_secret = tradeApiSecret;
+        body.trade_api_passphrase = tradeApiPassphrase;
+      }
       const created = await apiFetch<Connection>(
         `/api/v1/workspaces/${workspace.id}/exchange-connections`,
         { method: "POST", body: JSON.stringify(body) }
@@ -248,6 +274,9 @@ export function ExchangeAccounts() {
       setApiKey("");
       setApiSecret("");
       setApiPassphrase("");
+      setTradeApiKey("");
+      setTradeApiSecret("");
+      setTradeApiPassphrase("");
       setLabel(exchange === "binance_spot" ? "Binance Spot" : "Bitget UTA");
       setShowForm(false);
       setNotice({
@@ -457,9 +486,9 @@ export function ExchangeAccounts() {
                 <>
                   <strong>Binance key requirements</strong>
                   <ul>
-                    <li>Preferred: create a self-generated Ed25519 key in Binance API Management and paste its PEM private key here. Enable Reading and Spot & Margin Trading.</li>
+                    <li>Preferred: create a self-generated Ed25519 key in Binance API Management and paste its PEM private key here. Enable Reading and Spot &amp; Margin Trading.</li>
                     <li>Alternative: use a system-generated HMAC key with trusted-IP restriction. Atlas will reject unrestricted HMAC trading keys.</li>
-                    <li>Keep withdrawals, internal transfers, universal transfers, margin borrowing, Futures and Options disabled.</li>
+                    <li>Keep withdrawals, internal transfers, universal transfers, margin borrowing, Futures, Options and Portfolio Margin permissions disabled. Atlas only submits Spot orders.</li>
                     <li>Do not reuse a key used by another bot. Atlas verifies the key restrictions before connecting.</li>
                   </ul>
                 </>
@@ -467,10 +496,10 @@ export function ExchangeAccounts() {
                 <>
                   <strong>Bitget UTA key requirements</strong>
                   <ul>
-                    <li>Use UTA with read-and-write permission, UTA management and UTA trade scopes.</li>
-                    <li>Enable UTA trade read/write for Spot order placement/cancellation and activity reads.</li>
-                    <li>Do not enable withdrawals or futures-copy permissions. Atlas only exposes UTA Spot order routes, not account-setting writes.</li>
-                    <li>Bitget requires an IP whitelist. The hosted Vercel deployment currently uses dynamic egress, so you may need a fixed-egress deployment before this key can connect reliably.</li>
+                    <li>Account key: set permission type to <strong>Read-only</strong> and select <strong>UTA management</strong> only. Atlas uses it for account settings and balances.</li>
+                    <li>Trading key: set permission type to <strong>Read &amp; write</strong> and select <strong>UTA trade</strong> only. Atlas uses it for order placement, cancellation and order/fill reads.</li>
+                    <li>Do not select withdrawals, futures-copy permissions or UTA management write. Both keys must be IP-whitelisted and belong to the same Bitget UID.</li>
+                    <li>Bitget requires an IP whitelist. The hosted Vercel deployment needs a stable outbound IP before live Bitget requests will pass the exchange's IP check.</li>
                   </ul>
                 </>
               )}
@@ -500,7 +529,7 @@ export function ExchangeAccounts() {
           <div className="exchange-empty-state">
             <WalletCards size={25} aria-hidden="true" />
             <strong>No exchange accounts connected</strong>
-            <p>Connect a read-only Binance Spot key to start. Bitget UTA is supported when the hosted egress IP can be allowlisted.</p>
+            <p>Connect a trading-enabled Binance Spot key, or link Bitget with separate account-read and Spot-trading keys.</p>
           </div>
         ) : (
           <div className="exchange-connection-list">
@@ -543,7 +572,13 @@ export function ExchangeAccounts() {
                     ) : (
                       <span>IP restriction {connection.permission_summary.ip_restricted ? "enabled" : "not enabled"}</span>
                     )}
-                    {connection.exchange === "bitget_uta" && connection.permission_summary.trade_permission ? <span>Trade read enabled</span> : null}
+                    {connection.exchange === "bitget_uta" ? (
+                      <>
+                        <span>Account read {connection.permission_summary.account_key?.account_read ? "verified" : "unverified"}</span>
+                        <span>Trade-only key {connection.permission_summary.trade_key?.spot_trading ? "verified" : "unverified"}</span>
+                        <span>Same UID {connection.permission_summary.same_account ? "verified" : "unverified"}</span>
+                      </>
+                    ) : null}
                   </div>
 
                   {account ? (
