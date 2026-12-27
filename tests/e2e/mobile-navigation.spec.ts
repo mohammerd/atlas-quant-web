@@ -5,7 +5,7 @@ test.describe("mobile navigation accessibility", () => {
 
   test.beforeEach(async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByRole("heading", { name: "Research overview" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Markets", exact: true })).toBeVisible();
   });
 
   test("opens as a modal drawer and closes with Escape while restoring focus", async ({ page }) => {
@@ -65,7 +65,7 @@ test.describe("mobile navigation accessibility", () => {
   });
 
   test("keeps primary routes within a narrow mobile viewport", async ({ page }) => {
-    const routes = ["/", "/datasets", "/experiments", "/paper", "/compliance", "/audit"];
+    const routes = ["/", "/markets", "/overview", "/datasets", "/experiments", "/paper", "/compliance", "/audit"];
 
     for (const route of routes) {
       await page.goto(route);
