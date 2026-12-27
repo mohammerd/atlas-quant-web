@@ -88,3 +88,15 @@ test.describe("mobile navigation accessibility", () => {
     await expect(page.getByText(/each saved row is a separate replay/i)).toBeVisible();
   });
 });
+
+
+test("opens the live market terminal with exchange and candle controls", async ({ page }) => {
+  await page.goto("/markets");
+
+  await expect(page.getByRole("heading", { name: "Markets", exact: true })).toBeVisible();
+  await expect(page.getByLabel("Market source")).toHaveValue("binance");
+  await expect(page.getByRole("button", { name: /BTC/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /ETH/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "5m", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "1h", exact: true })).toBeVisible();
+});
