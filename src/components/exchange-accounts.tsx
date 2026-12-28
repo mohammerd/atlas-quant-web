@@ -360,12 +360,19 @@ export function ExchangeAccounts() {
         `/api/v1/workspaces/${workspace.id}/exchange-connections/${connection.id}/verify-trading`,
         { method: "POST" }
       );
+      if (!result.validation.validated || result.validation.matching_engine_submission) {
+        setNotice({
+          kind: "error",
+          message: result.validation.matching_engine_submission
+            ? "The Testnet validation response was unexpected. Key permission remains unverified."
+            : "Binance did not confirm the Testnet order request. Key permission remains unverified."
+        });
+        return;
+      }
       setConnections((items) => items.map((item) => item.id === connection.id ? result.connection : item));
       setNotice({
         kind: "success",
-        message: result.validation.matching_engine_submission
-          ? "Unexpected Testnet response. Do not proceed until the verification is reviewed."
-          : "Binance accepted the non-executing Testnet order validation. No order was sent to the matching engine."
+        message: "Binance accepted the non-executing Testnet order validation. No order was sent to the matching engine."
       });
     } catch (error) {
       setNotice({
