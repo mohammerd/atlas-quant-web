@@ -16,12 +16,14 @@ import { authClient } from "@/lib/auth/client";
 import { atlasApiUrl } from "@/lib/atlas-api";
 
 type Exchange = "binance_spot" | "bitget_uta";
+type Environment = "production" | "testnet";
 
 type Workspace = { id: string; name: string; role: string };
 
 type Connection = {
   id: string;
   exchange: Exchange;
+  environment: Environment;
   label: string;
   api_key_hint: string;
   status: "connected" | "revoked" | "permission_changed";
@@ -34,6 +36,9 @@ type Connection = {
     trading?: boolean;
     spot_trading?: boolean;
     signature_type?: "hmac" | "ed25519";
+    environment?: Environment;
+    spot_trading_verified?: boolean;
+    verification_method?: string;
     trade_permission?: boolean;
     permissions?: string[];
     same_account?: boolean;
@@ -71,6 +76,7 @@ type Asset = {
 
 type AccountSnapshot = {
   exchange: Exchange;
+  environment: Environment;
   account_scope: string;
   account_mode: string | null;
   account_level?: string | null;
@@ -96,6 +102,7 @@ type AccountSnapshot = {
 
 type Activity = {
   exchange: Exchange;
+  environment: Environment;
   symbol: string;
   orders: Array<{
     symbol: string;
@@ -146,8 +153,9 @@ function formatDate(value: number | string | null | undefined): string {
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString();
 }
 
-function providerLabel(exchange: Exchange): string {
-  return exchange === "binance_spot" ? "Binance Spot" : "Bitget UTA";
+function providerLabel(exchange: Exchange, environment: Environment = "production"): string {
+  if (exchange === "bitget_uta") return "Bitget UTA";
+  return environment === "testnet" ? "Binance Spot Testnet" : "Binance Spot";
 }
 
 function apiErrorMessage(body: unknown, fallback: string): string {
@@ -173,8 +181,9 @@ export function ExchangeAccounts() {
   const [notice, setNotice] = useState<Notice | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [exchange, setExchange] = useState<Exchange>("binance_spot");
+  const [binanceEnvironment, setBinanceEnvironment] = useState<Environment>("testnet");
   const [binanceKeyType, setBinanceKeyType] = useState<"hmac" | "ed25519">("ed25519");
-  const [label, setLabel] = useState("Binance Spot");
+  const [label, setLabel] = useState("Binance Spot Testnet");
   const [apiKey, setApiKey] = useState("");
   const [apiSecret, setApiSecret] = useState("");
   const [apiPassphrase, setApiPassphrase] = useState("");
@@ -260,6 +269,7 @@ export function ExchangeAccounts() {
         api_secret: apiSecret
       };
       if (exchange === "binance_spot") {
+        body.environment = binanceEnvironment;
         body.binance_key_type = binanceKeyType;
       } else {
         body.api_passphrase = apiPassphrase;
@@ -277,11 +287,11 @@ export function ExchangeAccounts() {
       setTradeApiKey("");
       setTradeApiSecret("");
       setTradeApiPassphrase("");
-      setLabel(exchange === "binance_spot" ? "Binance Spot" : "Bitget UTA");
+      setLabel(providerLabel(created.exchange, created.environment));
       setShowForm(false);
       setNotice({
         kind: "success",
-        message: `${providerLabel(created.exchange)} connected. Credentials are stored encrypted; only the key suffix is shown here.`
+        message: `${providerLabel(created.exchange, created.environment)} connected. Credentials are stored encrypted; only the key suffix is shown here.`
       });
       await loadConnections(workspace.id);
       await refreshAccount(created.id, false);
@@ -306,7 +316,7 @@ export function ExchangeAccounts() {
       );
       setConnections((items) => items.map((item) => item.id === connectionId ? result.connection : item));
       setSnapshots((items) => ({ ...items, [connectionId]: result.account }));
-      if (showNotice) setNotice({ kind: "success", message: `${providerLabel(result.connection.exchange)} account refreshed.` });
+      if (showNotice) setNotice({ kind: "success", message: `${providerLabel(result.connection.exchange, result.connection.environment)} account refreshed.` });
     } catch (error) {
       setSnapshots((items) => {
         const next = { ...items };
@@ -340,7 +350,7 @@ export function ExchangeAccounts() {
 
   async function disconnect(connection: Connection) {
     if (!workspace) return;
-    const confirmed = window.confirm(`Disconnect ${providerLabel(connection.exchange)} from this Atlas workspace? Its encrypted API credentials will be deleted.`);
+    const confirmed = window.confirm(`Disconnect ${providerLabel(connection.exchange, connection.environment)} from this Atlas workspace? Its encrypted API credentials will be deleted.`);
     if (!confirmed) return;
     setBusy(`disconnect:${connection.id}`);
     setNotice(null);
@@ -360,7 +370,7 @@ export function ExchangeAccounts() {
         delete next[connection.id];
         return next;
       });
-      setNotice({ kind: "success", message: `${providerLabel(connection.exchange)} disconnected; the stored encrypted credentials were deleted.` });
+      setNotice({ kind: "success", message: `${providerLabel(connection.exchange, connection.environment)} disconnected; the stored encrypted credentials were deleted.` });
     } catch (error) {
       setNotice({ kind: "error", message: error instanceof Error ? error.message : "Could not disconnect this account." });
     } finally {
@@ -437,7 +447,7 @@ export function ExchangeAccounts() {
                 <select value={exchange} onChange={(event) => {
                   const next = event.target.value as Exchange;
                   setExchange(next);
-                  setLabel(next === "binance_spot" ? "Binance Spot" : "Bitget UTA");
+                  setLabel(providerLabel(next, next === "binance_spot" ? binanceEnvironment : "production"));
                   setNotice(null);
                 }}>
                   <option value="binance_spot">Binance Spot</option>
@@ -449,6 +459,23 @@ export function ExchangeAccounts() {
                 <input value={label} onChange={(event) => setLabel(event.target.value)} maxLength={80} required />
               </label>
             </div>
+            {exchange === "binance_spot" ? (
+              <label>
+                Binance environment
+                <select
+                  value={binanceEnvironment}
+                  onChange={(event) => {
+                    const next = event.target.value as Environment;
+                    setBinanceEnvironment(next);
+                    setLabel(providerLabel("binance_spot", next));
+                    setNotice(null);
+                  }}
+                >
+                  <option value="testnet">Spot Testnet · virtual funds</option>
+                  <option value="production">Production · real funds</option>
+                </select>
+              </label>
+            ) : null}
             {exchange === "binance_spot" ? (
               <label>
                 Binance API key type
@@ -483,15 +510,27 @@ export function ExchangeAccounts() {
             ) : null}
             <div className="exchange-provider-guidance">
               {exchange === "binance_spot" ? (
-                <>
-                  <strong>Binance key requirements</strong>
-                  <ul>
-                    <li>Preferred: create a self-generated Ed25519 key in Binance API Management and paste its PEM private key here. Enable Reading and Spot &amp; Margin Trading.</li>
-                    <li>Alternative: use a system-generated HMAC key with trusted-IP restriction. Atlas will reject unrestricted HMAC trading keys.</li>
-                    <li>Keep withdrawals, internal transfers, universal transfers, margin borrowing, Futures, Options and Portfolio Margin permissions disabled. Atlas only submits Spot orders.</li>
-                    <li>Do not reuse a key used by another bot. Atlas verifies the key restrictions before connecting.</li>
-                  </ul>
-                </>
+                binanceEnvironment === "testnet" ? (
+                  <>
+                    <strong>Binance Spot Testnet · no real funds</strong>
+                    <ul>
+                      <li>Create a separate Testnet API key at <a href="https://testnet.binance.vision/" target="_blank" rel="noreferrer">testnet.binance.vision</a>. A Production Binance key will not connect to this environment.</li>
+                      <li>Atlas checks the signed Spot account endpoint and requires <code>canTrade: true</code>. Binance does not expose its production API-restrictions endpoint on Spot Testnet.</li>
+                      <li>Testnet balances are virtual and cannot be transferred to or from Production. Testnet orders never use your real exchange balance.</li>
+                      <li>Testnet data and orders may be reset periodically. Use this mode for connector and execution testing only.</li>
+                    </ul>
+                  </>
+                ) : (
+                  <>
+                    <strong>Binance Production key requirements</strong>
+                    <ul>
+                      <li>Preferred: create a self-generated Ed25519 key in Binance API Management and paste its PEM private key here. Enable Reading and Spot &amp; Margin Trading.</li>
+                      <li>Alternative: use a system-generated HMAC key with trusted-IP restriction. Atlas will reject unrestricted HMAC trading keys.</li>
+                      <li>Keep withdrawals, internal transfers, universal transfers, margin borrowing, Futures, Options and Portfolio Margin permissions disabled. Atlas only submits Spot orders.</li>
+                      <li>Do not reuse a key used by another bot. Atlas verifies the key restrictions before connecting.</li>
+                    </ul>
+                  </>
+                )
               ) : (
                 <>
                   <strong>Bitget UTA key requirements</strong>
@@ -550,7 +589,7 @@ export function ExchangeAccounts() {
                           {connection.status === "connected" ? "Connected" : connection.status.replace("_", " ")}
                         </span>
                       </div>
-                      <p>{providerLabel(connection.exchange)} · key ending in {connection.api_key_hint} · added {formatDate(connection.created_at)}</p>
+                      <p>{providerLabel(connection.exchange, connection.environment)} · key ending in {connection.api_key_hint} · added {formatDate(connection.created_at)}</p>
                     </div>
                     <div className="exchange-connection-actions">
                       <button className="exchange-quiet-button" type="button" onClick={() => void refreshAccount(connection.id)} disabled={isRefreshing || connection.status !== "connected"}>
@@ -563,14 +602,20 @@ export function ExchangeAccounts() {
                   </div>
 
                   <div className="exchange-permission-chips">
-                    <span><ShieldCheck size={13} /> Read + Spot orders</span>
-                    <span>Spot order access</span>
-                    <span>Withdrawals excluded</span>
+                    <span><ShieldCheck size={13} /> Read access verified</span>
+                    <span>Spot order access {connection.permission_summary.spot_trading_verified ? "verified" : "reported"}</span>
+                    {connection.environment === "testnet" ? (
+                      <span>Sandbox · virtual funds only</span>
+                    ) : (
+                      <span>Withdrawals excluded from Atlas</span>
+                    )}
                     {connection.exchange === "binance_spot" ? <span>{connection.permission_summary.signature_type === "ed25519" ? "Ed25519 key" : "HMAC key"}</span> : null}
                     {connection.exchange === "bitget_uta" ? (
                       <span>IP whitelist {connection.permission_summary.ip_whitelist_configured ? "configured" : "missing"}</span>
-                    ) : (
+                    ) : connection.environment !== "testnet" ? (
                       <span>IP restriction {connection.permission_summary.ip_restricted ? "enabled" : "not enabled"}</span>
+                    ) : (
+                      <span>Testnet account capability checked</span>
                     )}
                     {connection.exchange === "bitget_uta" ? (
                       <>
@@ -735,7 +780,7 @@ export function ExchangeAccounts() {
 
       <section className="exchange-footer-note">
         <strong>Data interpretation</strong>
-        <p>Binance Spot reports free and locked balances; Atlas does not convert these into a total USD portfolio valuation. Bitget UTA equity can include products outside Spot, so its account-wide equity is displayed separately from the asset rows. This screen is an account reader, not a trading interface.</p>
+        <p>Binance Spot reports free and locked balances; Atlas does not convert these into a total USD portfolio valuation. Testnet balances are virtual and separate from Production. Bitget UTA equity can include products outside Spot, so its account-wide equity is displayed separately from the asset rows. This screen is an account reader, not a trading interface.</p>
       </section>
     </div>
   );
