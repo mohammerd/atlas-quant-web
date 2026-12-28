@@ -1,0 +1,164 @@
+import { expect, test } from "@playwright/test";
+
+const WATCHLIST = [
+  { symbol: "BTCUSDT", base: "BTC", price: 94000 },
+  { symbol: "ETHUSDT", base: "ETH", price: 3400 },
+  { symbol: "BNBUSDT", base: "BNB", price: 680 },
+  { symbol: "SOLUSDT", base: "SOL", price: 190 },
+  { symbol: "XRPUSDT", base: "XRP", price: 2.2 },
+  { symbol: "ADAUSDT", base: "ADA", price: 0.8 },
+  { symbol: "DOGEUSDT", base: "DOGE", price: 0.31 }
+] as const;
+
+test("market terminal switches requested assets, exchanges, and candle intervals", async ({ page }) => {
+  const candleRequests: Array<{ exchange: string | null; symbol: string | null; interval: string | null }> = [];
+
+  await page.route("**/api/v1/markets/tickers**", async (route) => {
+    const url = new URL(route.request().url());
+    const exchange = url.searchParams.get("exchange") ?? "binance";
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        exchange,
+        source: `${exchange}_spot_public_api`,
+        retrieved_at: 1767571500,
+        tickers: WATCHLIST.map((asset) => ({
+          symbol: asset.symbol,
+          last_price: asset.price,
+          change_24h_percent: 1.25,
+          high_24h: asset.price * 1.05,
+          low_24h: asset.price * 0.95,
+          base_volume_24h: 1000,
+          quote_volume_24h: asset.price * 1000
+        }))
+      })
+    });
+  });
+
+  await page.route("**/api/v1/markets/candles**", async (route) => {
+    const url = new URL(route.request().url());
+    candleRequests.push({
+      exchange: url.searchParams.get("exchange"),
+      symbol: url.searchParams.get("symbol"),
+      interval: url.searchParams.get("interval")
+    });
+
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        exchange: url.searchParams.get("exchange"),
+        symbol: url.searchParams.get("symbol"),
+        interval: url.searchParams.get("interval"),
+        source: `${url.searchParams.get("exchange")}_spot_public_api`,
+        retrieved_at: 1767571500,
+        candles: [
+          {
+            time: 1767571200,
+            open: 100,
+            high: 104,
+            low: 98,
+            close: 102,
+            base_volume: 12,
+            quote_volume: 1224,
+            closed: true
+          },
+          {
+            time: 1767571260,
+            open: 102,
+            high: 106,
+            low: 101,
+            close: 105,
+            base_volume: 15,
+            quote_volume: 1575,
+            closed: true
+          }
+        ]
+      })
+    });
+  });
+
+  // Keep browser tests deterministic and independent of external exchange WebSocket uptime.
+  await page.addInitScript(() => {
+    class MockWebSocket {
+      static readonly CONNECTING = 0;
+      static readonly OPEN = 1;
+      static readonly CLOSING = 2;
+      static readonly CLOSED = 3;
+
+      readyState = MockWebSocket.CONNECTING;
+      onopen: ((event: Event) => void) | null = null;
+      onmessage: ((event: MessageEvent) => void) | null = null;
+      onerror: ((event: Event) => void) | null = null;
+      onclose: ((event: CloseEvent) => void) | null = null;
+
+      constructor(_url: string) {
+        window.setTimeout(() => {
+          this.readyState = MockWebSocket.OPEN;
+          this.onopen?.(new Event("open"));
+        }, 0);
+      }
+
+      send(_data: string) {}
+
+      close() {
+        this.readyState = MockWebSocket.CLOSED;
+        this.onclose?.(new CloseEvent("close"));
+      }
+    }
+
+    Object.defineProperty(window, "WebSocket", {
+      configurable: true,
+      value: MockWebSocket
+    });
+  });
+
+  await page.goto("/markets");
+
+  await expect(page.getByRole("heading", { name: "Markets", exact: true })).toBeVisible();
+
+  for (const asset of WATCHLIST) {
+    await expect(page.getByRole("button", { name: new RegExp(`\\b${asset.base}\\b`) })).toBeVisible();
+  }
+
+  await page.getByRole("button", { name: /\bSOL\b/ }).click();
+  await expect(page.locator(".market-chart-title")).toHaveText("SOL / USDT");
+  await expect.poll(() =>
+    candleRequests.some((request) =>
+      request.exchange === "binance" &&
+      request.symbol === "SOLUSDT" &&
+      request.interval === "1m"
+    )
+  ).toBe(true);
+
+  await page.getByRole("button", { name: "4h", exact: true }).click();
+  await expect.poll(() =>
+    candleRequests.some((request) =>
+      request.exchange === "binance" &&
+      request.symbol === "SOLUSDT" &&
+      request.interval === "4h"
+    )
+  ).toBe(true);
+
+  await page.getByLabel("Market source").selectOption("bitget");
+  await expect.poll(() =>
+    candleRequests.some((request) =>
+      request.exchange === "bitget" &&
+      request.symbol === "SOLUSDT" &&
+      request.interval === "4h"
+    )
+  ).toBe(true);
+
+  await page.getByRole("button", { name: /\bDOGE\b/ }).click();
+  await expect(page.locator(".market-chart-title")).toHaveText("DOGE / USDT");
+  await expect.poll(() =>
+    candleRequests.some((request) =>
+      request.exchange === "bitget" &&
+      request.symbol === "DOGEUSDT" &&
+      request.interval === "4h"
+    )
+  ).toBe(true);
+
+  await expect(page.locator(".market-chart-error")).toHaveCount(0);
+});
