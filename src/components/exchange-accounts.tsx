@@ -29,7 +29,7 @@ type Connection = {
   status: "connected" | "revoked" | "permission_changed";
   permission_summary: {
     reading?: boolean;
-    ip_restricted?: boolean;
+    ip_restricted?: boolean | null;
     ip_whitelist_configured?: boolean;
     withdrawals?: boolean;
     transfers?: boolean;
@@ -182,7 +182,7 @@ export function ExchangeAccounts() {
   const [showForm, setShowForm] = useState(false);
   const [exchange, setExchange] = useState<Exchange>("binance_spot");
   const [binanceEnvironment, setBinanceEnvironment] = useState<Environment>("testnet");
-  const [binanceKeyType, setBinanceKeyType] = useState<"hmac" | "ed25519">("ed25519");
+  const [binanceKeyType, setBinanceKeyType] = useState<"hmac" | "ed25519">("hmac");
   const [label, setLabel] = useState("Binance Spot Testnet");
   const [apiKey, setApiKey] = useState("");
   const [apiSecret, setApiSecret] = useState("");
@@ -467,6 +467,7 @@ export function ExchangeAccounts() {
                   onChange={(event) => {
                     const next = event.target.value as Environment;
                     setBinanceEnvironment(next);
+                    setBinanceKeyType(next === "testnet" ? "hmac" : "ed25519");
                     setLabel(providerLabel("binance_spot", next));
                     setNotice(null);
                   }}
@@ -480,8 +481,8 @@ export function ExchangeAccounts() {
               <label>
                 Binance API key type
                 <select value={binanceKeyType} onChange={(event) => setBinanceKeyType(event.target.value as "hmac" | "ed25519")}>
-                  <option value="ed25519">Self-generated Ed25519 (recommended)</option>
-                  <option value="hmac">System-generated HMAC (requires trusted IP)</option>
+                  <option value="ed25519">Self-generated Ed25519</option>
+                  <option value="hmac">{binanceEnvironment === "testnet" ? "System-generated HMAC (Testnet key)" : "System-generated HMAC (requires trusted IP)"}</option>
                 </select>
               </label>
             ) : null}
