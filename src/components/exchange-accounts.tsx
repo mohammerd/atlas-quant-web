@@ -38,7 +38,17 @@ type Connection = {
     signature_type?: "hmac" | "ed25519";
     environment?: Environment;
     spot_trading_verified?: boolean;
+    account_spot_trading_enabled?: boolean;
+    key_trade_permission_verified?: boolean;
     verification_method?: string;
+    trade_permission_verification_method?: string;
+    test_order_validation?: {
+      validated: boolean;
+      matching_engine_submission: boolean;
+      symbol: string;
+      quote_order_qty: string;
+    };
+    test_order_validated_at?: string;
     trade_permission?: boolean;
     permissions?: string[];
     same_account?: boolean;
@@ -330,6 +340,43 @@ export function ExchangeAccounts() {
     }
   }
 
+
+  async function verifyTestnetTradingPermission(connection: Connection) {
+    if (!workspace || connection.exchange !== "binance_spot" || connection.environment !== "testnet") return;
+    setBusy(`trade-check:${connection.id}`);
+    setNotice(null);
+    try {
+      const result = await apiFetch<{
+        connection: Connection;
+        validation: {
+          validated: boolean;
+          matching_engine_submission: boolean;
+          symbol: string;
+          quote_order_qty: string;
+          validated_at: string;
+          note: string;
+        };
+      }>(
+        `/api/v1/workspaces/${workspace.id}/exchange-connections/${connection.id}/verify-trading`,
+        { method: "POST" }
+      );
+      setConnections((items) => items.map((item) => item.id === connection.id ? result.connection : item));
+      setNotice({
+        kind: "success",
+        message: result.validation.matching_engine_submission
+          ? "Unexpected Testnet response. Do not proceed until the verification is reviewed."
+          : "Binance accepted the non-executing Testnet order validation. No order was sent to the matching engine."
+      });
+    } catch (error) {
+      setNotice({
+        kind: "error",
+        message: error instanceof Error ? error.message : "Could not verify the Binance Testnet API key."
+      });
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function loadActivity(connection: Connection) {
     if (!workspace) return;
     const symbol = (activitySymbols[connection.id] || DEFAULT_SYMBOL).trim().toUpperCase();
@@ -577,6 +624,7 @@ export function ExchangeAccounts() {
               const account = snapshots[connection.id];
               const activity = activities[connection.id];
               const isRefreshing = busy === `account:${connection.id}`;
+              const isVerifyingTestnet = busy === `trade-check:${connection.id}`;
               const isLoadingActivity = busy === `activity:${connection.id}`;
               const isDisconnecting = busy === `disconnect:${connection.id}`;
               return (
@@ -593,10 +641,23 @@ export function ExchangeAccounts() {
                       <p>{providerLabel(connection.exchange, connection.environment)} · key ending in {connection.api_key_hint} · added {formatDate(connection.created_at)}</p>
                     </div>
                     <div className="exchange-connection-actions">
-                      <button className="exchange-quiet-button" type="button" onClick={() => void refreshAccount(connection.id)} disabled={isRefreshing || connection.status !== "connected"}>
+                      <button className="exchange-quiet-button" type="button" onClick={() => void refreshAccount(connection.id)} disabled={isRefreshing || connection.status !== "connected" || busy !== null}>
                         <RefreshCw size={14} className={isRefreshing ? "exchange-spinning" : ""} /> {isRefreshing ? "Refreshing" : "Refresh account"}
                       </button>
-                      <button className="exchange-danger-button" type="button" onClick={() => void disconnect(connection)} disabled={isDisconnecting}>
+                      {connection.exchange === "binance_spot" &&
+                      connection.environment === "testnet" &&
+                      !connection.permission_summary.key_trade_permission_verified ? (
+                        <button
+                          className="exchange-quiet-button"
+                          type="button"
+                          onClick={() => void verifyTestnetTradingPermission(connection)}
+                          disabled={busy !== null || connection.status !== "connected"}
+                        >
+                          <ShieldCheck size={14} className={isVerifyingTestnet ? "exchange-spinning" : ""} />
+                          {isVerifyingTestnet ? "Checking key…" : "Verify Testnet key"}
+                        </button>
+                      ) : null}
+                      <button className="exchange-danger-button" type="button" onClick={() => void disconnect(connection)} disabled={isDisconnecting || busy !== null}>
                         <Trash2 size={14} /> Disconnect
                       </button>
                     </div>
@@ -604,10 +665,16 @@ export function ExchangeAccounts() {
 
                   <div className="exchange-permission-chips">
                     <span><ShieldCheck size={13} /> Read access verified</span>
-                    <span>Spot order access {connection.permission_summary.spot_trading_verified ? "verified" : "reported"}</span>
-                    {connection.environment === "testnet" ? (
-                      <span>Sandbox · virtual funds only</span>
+                    {connection.exchange === "binance_spot" && connection.environment === "testnet" ? (
+                      <>
+                        <span>Account Spot trading {connection.permission_summary.account_spot_trading_enabled ? "enabled" : "not confirmed"}</span>
+                        <span>API key order permission {connection.permission_summary.key_trade_permission_verified ? "verified" : "not yet verified"}</span>
+                        <span>Sandbox · virtual funds only</span>
+                      </>
                     ) : (
+                      <span>Spot order access {connection.permission_summary.spot_trading_verified ? "verified" : "reported"}</span>
+                    )}
+                    {connection.environment === "testnet" ? null : (
                       <span>Withdrawals excluded from Atlas</span>
                     )}
                     {connection.exchange === "binance_spot" ? <span>{connection.permission_summary.signature_type === "ed25519" ? "Ed25519 key" : "HMAC key"}</span> : null}
