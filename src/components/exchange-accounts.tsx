@@ -473,8 +473,8 @@ export function ExchangeAccounts() {
       <section className="exchange-safety-panel">
         <div className="exchange-safety-icon"><ShieldCheck size={20} aria-hidden="true" /></div>
         <div>
-          <strong>Read + Spot trading access</strong>
-          <p>Atlas verifies the exchange key before saving it and before private account operations. The credential is scoped to Spot order placement and cancellation only through the separate execution gates. Transfers and withdrawals are not supported.</p>
+          <strong>Private exchange account access</strong>
+          <p>Atlas encrypts credentials and verifies account access before saving. Binance Testnet key-write permission is checked separately with a non-executing order validation; Production order submission remains behind separate execution gates. Transfers and withdrawals are not exposed.</p>
         </div>
       </section>
 
