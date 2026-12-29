@@ -1477,3 +1477,104 @@ body {
   background: var(--surface-subtle);
   color: var(--ink);
 }
+
+
+/* Atlas brand and market-terminal refinements */
+.market-terminal {
+  gap: 18px;
+}
+
+.market-terminal-hero {
+  border: 1px solid rgb(133 177 161 / 18%);
+  border-radius: 16px;
+  box-shadow: 0 16px 38px rgb(10 34 36 / 12%);
+}
+
+.market-terminal-actions {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex: 0 0 auto;
+}
+
+.market-connect-link {
+  display: inline-flex;
+  min-height: 39px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid rgb(128 178 164 / 42%);
+  border-radius: 9px;
+  background: rgb(95 155 137 / 13%);
+  padding: 0 12px;
+  color: #d9eee7;
+  font-size: 11px;
+  font-weight: 680;
+  white-space: nowrap;
+  transition: background 140ms ease, border-color 140ms ease, transform 140ms ease;
+}
+
+.market-connect-link:hover {
+  transform: translateY(-1px);
+  border-color: rgb(147 205 186 / 68%);
+  background: rgb(95 155 137 / 24%);
+}
+
+.market-detail-toolbar {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.market-selected-name,
+.market-selected-price strong {
+  color: var(--ink);
+}
+
+.market-selected-symbol,
+.market-detail-stats span {
+  color: var(--muted);
+}
+
+.market-detail-stats strong {
+  color: var(--ink-soft);
+}
+
+.market-bottom-note {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-subtle);
+  color: var(--muted);
+}
+
+.market-bottom-note strong {
+  color: var(--ink);
+}
+
+@media (max-width: 760px) {
+  .market-terminal-actions {
+    width: 100%;
+    align-items: stretch;
+  }
+
+  .market-provider-switch {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .market-connect-link {
+    min-height: 40px;
+  }
+}
+
+@media (max-width: 420px) {
+  .market-terminal-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .market-connect-link {
+    width: 100%;
+  }
+}
