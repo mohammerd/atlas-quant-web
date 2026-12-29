@@ -48,11 +48,31 @@ type SharedFeedStatus = "checking" | "unavailable" | "connecting" | "live" | "re
 type SharedMarketEvent = {
   exchange: Exchange;
   symbol: string;
-  event_type: "ticker" | "candle" | "trade" | "book";
-  interval: string | null;
+  event_type: "market_snapshot";
   exchange_time_ms: number;
   received_at_ms: number;
-  data: Record<string, string | number | boolean | null>;
+  data: {
+    ticker: {
+      last_price: number;
+      change_24h_percent: number;
+      high_24h: number;
+      low_24h: number;
+      base_volume_24h: number;
+      quote_volume_24h: number;
+      best_bid?: number;
+      best_ask?: number;
+    };
+    candle_1m: {
+      start_time_ms: number;
+      open: number;
+      high: number;
+      low: number;
+      close: number;
+      base_volume: number;
+      quote_volume: number;
+      closed: boolean;
+    };
+  };
 };
 
 const WATCHLIST = [
@@ -129,6 +149,7 @@ function MarketCandleChart({
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const seriesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
+  const aggregateRef = useRef<{ bucket: number; candle: CandlestickData<UTCTimestamp> } | null>(null);
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historyError, setHistoryError] = useState("");
   const [streamStatus, setStreamStatus] = useState<"connecting" | "connected" | "live" | "reconnecting">("connecting");
@@ -220,6 +241,24 @@ function MarketCandleChart({
           close: candle.close
         }));
         seriesRef.current?.setData(data);
+        const intervalSeconds: Record<Interval, number> = {
+          "1m": 60,
+          "5m": 300,
+          "15m": 900,
+          "30m": 1800,
+          "1h": 3600,
+          "4h": 14400,
+          "6h": 21600,
+          "12h": 43200,
+          "1d": 86400
+        };
+        const last = data[data.length - 1];
+        aggregateRef.current = last
+          ? {
+              bucket: Math.floor(Number(last.time) / intervalSeconds[interval]) * intervalSeconds[interval],
+              candle: last
+            }
+          : null;
         chartRef.current?.timeScale().fitContent();
       } catch (cause) {
         if (!active || (cause instanceof DOMException && cause.name === "AbortError")) return;
@@ -238,32 +277,70 @@ function MarketCandleChart({
 
   useEffect(() => {
     if (
-      sharedCandle &&
-      sharedCandle.exchange === exchange &&
-      sharedCandle.symbol === symbol &&
-      sharedCandle.event_type === "candle" &&
-      sharedCandle.interval === interval
+      !sharedCandle ||
+      sharedCandle.exchange !== exchange ||
+      sharedCandle.symbol !== symbol ||
+      sharedCandle.event_type !== "market_snapshot"
     ) {
-      const data = sharedCandle.data;
-      const candle: CandlestickData<UTCTimestamp> = {
-        time: Math.floor(Number(data.start_time_ms) / 1000) as UTCTimestamp,
-        open: Number(data.open),
-        high: Number(data.high),
-        low: Number(data.low),
-        close: Number(data.close)
-      };
-      if (
-        Number.isFinite(candle.time) &&
-        Number.isFinite(candle.open) &&
-        Number.isFinite(candle.high) &&
-        Number.isFinite(candle.low) &&
-        Number.isFinite(candle.close) &&
-        candle.close > 0
-      ) {
-        seriesRef.current?.update(candle);
-        onLivePrice(candle.close);
-      }
+      return;
     }
+
+    const oneMinute = sharedCandle.data.candle_1m;
+    const oneMinuteTime = Math.floor(Number(oneMinute.start_time_ms) / 1000);
+    const intervalSeconds: Record<Interval, number> = {
+      "1m": 60,
+      "5m": 300,
+      "15m": 900,
+      "30m": 1800,
+      "1h": 3600,
+      "4h": 14400,
+      "6h": 21600,
+      "12h": 43200,
+      "1d": 86400
+    };
+    const bucket = Math.floor(oneMinuteTime / intervalSeconds[interval]) * intervalSeconds[interval];
+    const candleValues = {
+      open: Number(oneMinute.open),
+      high: Number(oneMinute.high),
+      low: Number(oneMinute.low),
+      close: Number(oneMinute.close)
+    };
+    if (
+      !Number.isFinite(oneMinuteTime) ||
+      !Number.isFinite(candleValues.open) ||
+      !Number.isFinite(candleValues.high) ||
+      !Number.isFinite(candleValues.low) ||
+      !Number.isFinite(candleValues.close) ||
+      candleValues.close <= 0
+    ) {
+      return;
+    }
+
+    const current = aggregateRef.current;
+    if (current && bucket < current.bucket) return;
+
+    let aggregate: CandlestickData<UTCTimestamp>;
+    if (current && bucket === current.bucket) {
+      aggregate = {
+        time: bucket as UTCTimestamp,
+        open: current.candle.open,
+        high: Math.max(current.candle.high, candleValues.high),
+        low: Math.min(current.candle.low, candleValues.low),
+        close: candleValues.close
+      };
+    } else {
+      aggregate = {
+        time: bucket as UTCTimestamp,
+        open: candleValues.open,
+        high: candleValues.high,
+        low: candleValues.low,
+        close: candleValues.close
+      };
+    }
+
+    aggregateRef.current = { bucket, candle: aggregate };
+    seriesRef.current?.update(aggregate);
+    onLivePrice(candleValues.close);
   }, [sharedCandle, exchange, symbol, interval, onLivePrice]);
 
   useEffect(() => {
@@ -413,7 +490,6 @@ export function MarketTerminal() {
         const snapshotQuery = new URLSearchParams({
           exchange,
           symbol: "BTCUSDT",
-          event_type: "ticker",
           max_age_seconds: "15"
         });
         const snapshot = await fetch(
@@ -435,7 +511,7 @@ export function MarketTerminal() {
         const streamQuery = new URLSearchParams({
           exchange,
           symbols: WATCHLIST.map((asset) => asset.symbol).join(","),
-          event_types: "ticker,candle"
+          event_types: "market_snapshot"
         });
         source = new EventSource(`/api/v1/markets/shared/stream?${streamQuery.toString()}`);
         setSharedFeedStatus("connecting");
@@ -453,58 +529,49 @@ export function MarketTerminal() {
             lastEventAt = Date.now();
             setSharedFeedStatus("live");
 
-            if (payload.event_type === "ticker") {
-              const data = payload.data;
-              const lastPrice = Number(data.last_price);
-              const change = Number(data.change_24h_percent);
-              const high = Number(data.high_24h);
-              const low = Number(data.low_24h);
-              const baseVolume = Number(data.base_volume_24h);
-              const quoteVolume = Number(data.quote_volume_24h);
-              if (
-                !Number.isFinite(lastPrice) || lastPrice <= 0 ||
-                !Number.isFinite(change) || !Number.isFinite(high) ||
-                !Number.isFinite(low) || !Number.isFinite(baseVolume) ||
-                !Number.isFinite(quoteVolume)
-              ) return;
+            if (payload.event_type !== "market_snapshot") return;
+            const data = payload.data.ticker;
+            const lastPrice = Number(data.last_price);
+            const change = Number(data.change_24h_percent);
+            const high = Number(data.high_24h);
+            const low = Number(data.low_24h);
+            const baseVolume = Number(data.base_volume_24h);
+            const quoteVolume = Number(data.quote_volume_24h);
+            if (
+              !Number.isFinite(lastPrice) || lastPrice <= 0 ||
+              !Number.isFinite(change) || !Number.isFinite(high) ||
+              !Number.isFinite(low) || !Number.isFinite(baseVolume) ||
+              !Number.isFinite(quoteVolume)
+            ) return;
 
-              const nextTicker: Ticker = {
-                symbol: payload.symbol,
-                last_price: lastPrice,
-                change_24h_percent: change,
-                high_24h: high,
-                low_24h: low,
-                base_volume_24h: baseVolume,
-                quote_volume_24h: quoteVolume
-              };
-              setTickers((current) => {
-                const existing = current.filter((item) => item.symbol !== payload.symbol);
-                return [...existing, nextTicker].sort(
-                  (left, right) =>
-                    WATCHLIST.findIndex((asset) => asset.symbol === left.symbol) -
-                    WATCHLIST.findIndex((asset) => asset.symbol === right.symbol)
-                );
-              });
-              setUpdatedAt(payload.received_at_ms);
-              if (payload.symbol === symbol) setLivePrice(lastPrice);
-            } else if (
-              payload.event_type === "candle" &&
-              payload.symbol === symbol &&
-              payload.interval === interval
-            ) {
+            const nextTicker: Ticker = {
+              symbol: payload.symbol,
+              last_price: lastPrice,
+              change_24h_percent: change,
+              high_24h: high,
+              low_24h: low,
+              base_volume_24h: baseVolume,
+              quote_volume_24h: quoteVolume
+            };
+            setTickers((current) => {
+              const existing = current.filter((item) => item.symbol !== payload.symbol);
+              return [...existing, nextTicker].sort(
+                (left, right) =>
+                  WATCHLIST.findIndex((asset) => asset.symbol === left.symbol) -
+                  WATCHLIST.findIndex((asset) => asset.symbol === right.symbol)
+              );
+            });
+            setUpdatedAt(payload.received_at_ms);
+            if (payload.symbol === symbol) {
+              setLivePrice(lastPrice);
               setSharedCandle(payload);
-              const candleClose = Number(payload.data.close);
-              if (Number.isFinite(candleClose) && candleClose > 0) {
-                setLivePrice(candleClose);
-              }
             }
           } catch {
             // Discard malformed or unsupported events; the feed freshness check will surface gaps.
           }
         };
 
-        source.addEventListener("ticker", acceptEvent as EventListener);
-        source.addEventListener("candle", acceptEvent as EventListener);
+        source.addEventListener("market_snapshot", acceptEvent as EventListener);
         source.onopen = () => {
           if (active && lastEventAt === 0) setSharedFeedStatus("connecting");
         };
