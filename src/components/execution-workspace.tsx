@@ -78,8 +78,8 @@ type ReadinessSession = {
   };
   execution_ready: boolean;
   order_submission_enabled: boolean;
-  autonomous_order_submission_enabled: boolean;
-  supervised_testnet_order_routes_available: boolean;
+  autonomous_execution_enabled: boolean;
+  supervised_testnet_ordering_available: boolean;
   readiness_blockers: ReadinessBlocker[];
 };
 
@@ -88,8 +88,8 @@ type Readiness = {
   halted: boolean;
   execution_ready: boolean;
   order_submission_enabled: boolean;
-  autonomous_order_submission_enabled: boolean;
-  supervised_testnet_order_routes_available: boolean;
+  autonomous_execution_enabled: boolean;
+  supervised_testnet_ordering_available: boolean;
   sessions: ReadinessSession[];
   readiness_blockers: ReadinessBlocker[];
 };
@@ -362,6 +362,24 @@ export function ExecutionWorkspace() {
     }
   }
 
+  async function refreshAccountEvidence() {
+    if (!workspace || !activeSession) return;
+    setBusy("account-refresh");
+    setNotice(null);
+    try {
+      await apiFetch(
+        `/api/v1/workspaces/${workspace.id}/exchange-connections/${activeSession.connection_id}/account`,
+        { method: "POST" }
+      );
+      await loadWorkspaceData(workspace.id);
+      setNotice({ kind: "success", message: "Fresh signed account evidence captured and readiness recalculated." });
+    } catch (error) {
+      setNotice({ kind: "error", message: error instanceof Error ? error.message : "Could not refresh Testnet account evidence." });
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function closeSession() {
     if (!workspace || !activeSession || !closeReason.trim()) return;
     setBusy("session-close");
@@ -439,7 +457,7 @@ export function ExecutionWorkspace() {
   }
 
   async function executeOrder() {
-    if (!workspace || !preview || !preview.allowed || !previewBody || !confirmOrder || halted) return;
+    if (!workspace || !preview || !preview.allowed || !previewBody || !confirmOrder || halted || !supervisedOrderRoutesAvailable) return;
     setBusy("execute");
     setNotice(null);
     try {
@@ -467,6 +485,7 @@ export function ExecutionWorkspace() {
 
   async function orderAction(orderId: string, action: "reconcile" | "cancel") {
     if (!workspace) return;
+    if (action === "cancel" && !window.confirm("Cancel the remaining unfilled quantity of this Testnet order?")) return;
     setBusy(`${action}:${orderId}`);
     setNotice(null);
     try {
@@ -523,6 +542,10 @@ export function ExecutionWorkspace() {
   }
 
   const sessionReadiness = readiness?.sessions.find((item) => item.session.id === activeSession?.id) ?? null;
+  const supervisedOrderRoutesAvailable = Boolean(
+    readiness?.order_submission_enabled
+    && sessionReadiness?.supervised_testnet_ordering_available
+  );
   const busyNow = busy !== null;
 
   if (isPending || loading) {
@@ -563,6 +586,10 @@ export function ExecutionWorkspace() {
           <span className="execution-sandbox-label"><ShieldCheck size={14} /> BINANCE SPOT TESTNET</span>
           <button type="button" className="execution-quiet-button" onClick={() => void refreshAll(true)} disabled={busyNow}>
             <RefreshCw size={14} /> Refresh
+          </button>
+          <button type="button" className="execution-quiet-button" onClick={() => void refreshAccountEvidence()} disabled={!activeSession || busyNow}>
+            {busy === "account-refresh" ? <LoaderCircle size={14} className="execution-spin" /> : <ShieldCheck size={14} />}
+            Refresh evidence
           </button>
         </div>
       </header>
@@ -772,9 +799,10 @@ export function ExecutionWorkspace() {
                   <input type="checkbox" checked={confirmOrder} onChange={(event) => setConfirmOrder(event.target.checked)} />
                   <span>I explicitly approve this order for submission to Binance Spot Testnet. I understand Atlas will revalidate the evidence and submit at most once.</span>
                 </label>
+                {!supervisedOrderRoutesAvailable ? <p className="execution-inline-warning">The supervised Testnet route is currently unavailable. Refresh account evidence and readiness before submitting.</p> : null}
                 <div className="execution-ticket-footer">
                   <span>Preview is not approval. No order has been submitted yet.</span>
-                  <button type="button" className="execution-primary-button" onClick={() => void executeOrder()} disabled={!confirmOrder || busyNow || halted}>
+                  <button type="button" className="execution-primary-button" onClick={() => void executeOrder()} disabled={!confirmOrder || busyNow || halted || !supervisedOrderRoutesAvailable}>
                     {busy === "execute" ? <LoaderCircle size={14} className="execution-spin" /> : <ArrowUpRight size={14} />}
                     Confirm and submit
                   </button>
