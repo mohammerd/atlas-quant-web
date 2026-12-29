@@ -713,7 +713,7 @@ export function ExecutionWorkspace() {
             <div><small>Order/fill history</small><strong>{sessionReadiness?.activity_coverage.status ?? "Not established"}</strong></div>
             <div><small>Daily loss evidence</small><strong>{sessionReadiness?.activity_coverage.daily_loss ?? "Unknown"}</strong></div>
           </div>
-          <p className="execution-readiness-explainer">A session-loss guard is not a UTC daily-loss ledger. Until a verified daily baseline and complete account-wide order/fill coverage exist, Atlas keeps autonomous and standing-mandate execution disabled.</p>
+          <p className="execution-readiness-explainer">A session-loss guard is not a UTC daily-loss ledger. Until a verified daily baseline and complete BTC/USDT order/fill coverage exist, Atlas keeps autonomous and standing-mandate execution disabled.</p>
           {(sessionReadiness?.readiness_blockers ?? readiness?.readiness_blockers ?? []).slice(0, 4).map((item) => (
             <div className="execution-blocker" key={item.code}><AlertTriangle size={13} /><span>{item.message}</span></div>
           ))}
