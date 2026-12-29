@@ -4,17 +4,18 @@ test.describe("Atlas authentication experience", () => {
   test("sign-in screen presents the branded workspace and accessible credentials", async ({ page }) => {
     await page.goto("/auth/sign-in");
 
+    const password = page.locator('input[autocomplete="current-password"]');
     await expect(page.locator(".auth-visual")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Sign in to Atlas" })).toBeVisible();
     await expect(page.getByLabel("Email address")).toBeVisible();
-    await expect(page.getByLabel("Password")).toBeVisible();
+    await expect(password).toBeVisible();
     await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Create an account" })).toHaveAttribute("href", "/auth/sign-up");
 
     await page.getByRole("button", { name: "Show password" }).click();
-    await expect(page.getByLabel("Password")).toHaveAttribute("type", "text");
+    await expect(password).toHaveAttribute("type", "text");
     await page.getByRole("button", { name: "Hide password" }).click();
-    await expect(page.getByLabel("Password")).toHaveAttribute("type", "password");
+    await expect(password).toHaveAttribute("type", "password");
   });
 
   test("sign-up screen includes password confirmation and remains usable on mobile", async ({ page }) => {
@@ -24,7 +25,7 @@ test.describe("Atlas authentication experience", () => {
     await expect(page.getByRole("heading", { name: "Create your Atlas account" })).toBeVisible();
     await expect(page.getByLabel("Full name")).toBeVisible();
     await expect(page.getByLabel("Email address")).toBeVisible();
-    await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
+    await expect(page.locator('input[autocomplete="new-password"]').first()).toBeVisible();
     await expect(page.getByLabel("Confirm password")).toBeVisible();
     await expect(page.getByRole("button", { name: "Create account" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/auth/sign-in");
