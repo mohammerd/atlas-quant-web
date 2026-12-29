@@ -3,7 +3,7 @@ type AtlasMarkProps = {
   className?: string;
 };
 
-/** Compact Atlas lettermark: a precise A with a teal market-signal crossbar. */
+/** Atlas's original geometric A lettermark, shared by the app shell and browser icon. */
 export function AtlasMark({ size = 24, className }: AtlasMarkProps) {
   return (
     <svg
@@ -15,17 +15,8 @@ export function AtlasMark({ size = 24, className }: AtlasMarkProps) {
       viewBox="0 0 64 64"
       fill="none"
     >
-      <path
-        d="M8 52 24.5 12h15L56 52H43.5L32 24 20.5 52H8Zm18-18h12l-6-12-6 12Z"
-        fill="currentColor"
-        fillRule="evenodd"
-      />
-      <path
-        d="M21 38h22"
-        stroke="#69c2ae"
-        strokeWidth="4.5"
-        strokeLinecap="round"
-      />
+      <path d="M15 45 29 17h6l14 28h-8L32 28l-9 17z" fill="currentColor" />
+      <path d="M23 38h20" stroke="#69c2ae" strokeWidth="4" strokeLinecap="round" />
     </svg>
   );
 }
