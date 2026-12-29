@@ -224,38 +224,31 @@ test("market terminal consumes shared SSE data when the Atlas feed is fresh", as
             const message = new MessageEvent(type, { data: JSON.stringify(payload) });
             for (const listener of this.listeners.get(type) ?? []) listener(message);
           };
-          emit("ticker", {
+          emit("market_snapshot", {
             exchange: "binance",
             symbol: "BTCUSDT",
-            event_type: "ticker",
-            interval: null,
+            event_type: "market_snapshot",
             exchange_time_ms: now - 10,
             received_at_ms: now,
             data: {
-              last_price: 42000.5,
-              change_24h_percent: 1.25,
-              high_24h: 43000,
-              low_24h: 41000,
-              base_volume_24h: 100,
-              quote_volume_24h: 4200000
-            }
-          });
-          emit("candle", {
-            exchange: "binance",
-            symbol: "BTCUSDT",
-            event_type: "candle",
-            interval: "1m",
-            exchange_time_ms: now - 10,
-            received_at_ms: now,
-            data: {
-              start_time_ms: 1767571320000,
-              open: 105,
-              high: 108,
-              low: 103,
-              close: 107,
-              base_volume: 20,
-              quote_volume: 2140,
-              closed: false
+              ticker: {
+                last_price: 42000.5,
+                change_24h_percent: 1.25,
+                high_24h: 43000,
+                low_24h: 41000,
+                base_volume_24h: 100,
+                quote_volume_24h: 4200000
+              },
+              candle_1m: {
+                start_time_ms: 1767571320000,
+                open: 105,
+                high: 108,
+                low: 103,
+                close: 107,
+                base_volume: 20,
+                quote_volume: 2140,
+                closed: false
+              }
             }
           });
         }, 10);
