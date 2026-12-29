@@ -79,7 +79,7 @@ type ReadinessSession = {
   execution_ready: boolean;
   order_submission_enabled: boolean;
   autonomous_execution_enabled: boolean;
-  supervised_testnet_ordering_available: boolean;
+  order_submission_route_enabled: boolean;
   readiness_blockers: ReadinessBlocker[];
 };
 
@@ -89,7 +89,7 @@ type Readiness = {
   execution_ready: boolean;
   order_submission_enabled: boolean;
   autonomous_execution_enabled: boolean;
-  supervised_testnet_ordering_available: boolean;
+  order_submission_route_enabled: boolean;
   sessions: ReadinessSession[];
   readiness_blockers: ReadinessBlocker[];
 };
@@ -118,28 +118,22 @@ type ExecutionOrder = {
   account_connection_id?: string | null;
 };
 
-type PreviewResponse = {
-  allowed: boolean;
+type OrderIntentReview = {
   intent: Record<string, unknown>;
-  pretrade: {
-    allowed: boolean;
-    rejection_code?: string | null;
-    compliance?: { code?: string; explanation?: string };
-    risk?: { rejection_codes?: string[]; explanation?: string };
-  };
-  risk_evidence: Record<string, unknown>;
-  session_id: string;
-  connection_id: string;
   execution_environment: string;
-  human_confirmation_required: boolean;
-  autonomous_execution_enabled: boolean;
 };
 
 type ExecutionResponse = {
   order: ExecutionOrder;
-  duplicate_request?: boolean;
-  risk_evidence?: Record<string, unknown>;
-  execution_outcome?: string;
+  submitted?: boolean;
+  outcome?: string;
+  reconcile_required?: boolean;
+  pretrade?: {
+    allowed?: boolean;
+    rejection_code?: string | null;
+    risk?: { rejection_codes?: string[]; explanation?: string };
+    compliance?: { code?: string; explanation?: string };
+  };
   message?: string;
 };
 
@@ -217,6 +211,8 @@ export function ExecutionWorkspace() {
   const [preview, setPreview] = useState<PreviewResponse | null>(null);
   const [previewBody, setPreviewBody] = useState<Record<string, unknown> | null>(null);
   const [confirmOrder, setConfirmOrder] = useState(false);
+  const [ownershipConfirmed, setOwnershipConfirmed] = useState(false);
+  const [possessionConfirmed, setPossessionConfirmed] = useState(false);
 
   const getToken = useCallback(async () => {
     const result = await authClient.token();
@@ -401,8 +397,8 @@ export function ExecutionWorkspace() {
   function buildOrderBody() {
     if (!connectionId) throw new Error("Select a verified Binance Spot Testnet account.");
     const normalizedInstrument = instrument.trim().toUpperCase();
-    if (!/^[A-Z0-9]{2,12}\/[A-Z0-9]{2,12}$/.test(normalizedInstrument)) {
-      throw new Error("Instrument must use BASE/QUOTE notation, for example BTC/USDT.");
+    if (normalizedInstrument !== "BTC/USDT") {
+      throw new Error("Atlas V0.1 Testnet execution is restricted to BTC/USDT.");
     }
     const parsedQuantity = Number(quantity);
     if (!Number.isFinite(parsedQuantity) || parsedQuantity <= 0) {
@@ -415,7 +411,9 @@ export function ExecutionWorkspace() {
       side,
       quantity,
       order_type: orderType,
-      time_in_force: timeInForce
+      time_in_force: timeInForce,
+      ownership_confirmed: ownershipConfirmed,
+      possession_confirmed: possessionConfirmed
     };
     if (orderType === "limit") {
       const parsedLimit = Number(limitPrice);
@@ -430,51 +428,67 @@ export function ExecutionWorkspace() {
   async function previewOrder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!workspace || !activeSession || halted) return;
-    setBusy("preview");
     setNotice(null);
     setPreview(null);
     setPreviewBody(null);
     setConfirmOrder(false);
+    setOwnershipConfirmed(false);
+    setPossessionConfirmed(false);
     try {
       const body = buildOrderBody();
-      const result = await apiFetch<PreviewResponse>(
-        `/api/v1/workspaces/${workspace.id}/execution/orders/preview`,
-        { method: "POST", body: JSON.stringify(body) }
-      );
-      setPreview(result);
+      setPreview({
+        intent: body,
+        execution_environment: "Binance Spot Testnet"
+      });
       setPreviewBody(body);
       setNotice({
-        kind: result.allowed ? "success" : "error",
-        message: result.allowed
-          ? "Server-side risk and policy checks passed for this preview. A separate explicit confirmation is required."
-          : "The server-side preview was blocked. No order was submitted."
+        kind: "info",
+        message: "Order intent is ready for review. No server-side risk approval has occurred and no order has been sent. Atlas will rebuild account evidence and apply deterministic gates after your explicit confirmation."
       });
     } catch (error) {
-      setNotice({ kind: "error", message: error instanceof Error ? error.message : "Preview failed." });
-    } finally {
-      setBusy(null);
+      setNotice({ kind: "error", message: error instanceof Error ? error.message : "Order intent could not be reviewed." });
     }
   }
 
   async function executeOrder() {
-    if (!workspace || !preview || !preview.allowed || !previewBody || !confirmOrder || halted || !supervisedOrderRoutesAvailable) return;
+    if (
+      !workspace
+      || !preview
+      || !previewBody
+      || !confirmOrder
+      || halted
+      || !supervisedOrderRoutesAvailable
+      || (side === "sell" && (!ownershipConfirmed || !possessionConfirmed))
+    ) return;
     setBusy("execute");
     setNotice(null);
     try {
       const result = await apiFetch<ExecutionResponse>(
-        `/api/v1/workspaces/${workspace.id}/execution/orders/execute`,
-        { method: "POST", body: JSON.stringify({ ...previewBody, confirm: true }) }
+        `/api/v1/workspaces/${workspace.id}/execution/orders/submit`,
+        {
+          method: "POST",
+          body: JSON.stringify({ ...previewBody, confirm_testnet_order: true })
+        }
       );
       setSelectedOrder(result.order.order_id);
-      setNotice({
-        kind: result.order.state === "blocked" ? "error" : "success",
-        message: result.message ?? (result.duplicate_request
-          ? "This intent was already recorded. Atlas did not submit it again."
-          : `Atlas recorded the order as ${stateLabel(result.order.state)}.`)
-      });
+      const isBlocked = result.outcome === "blocked" || result.order.state === "blocked" || result.order.state === "rejected";
+      const message = result.message ?? (
+        isBlocked
+          ? "Atlas blocked the order after server-side policy or risk checks. No exchange order was submitted."
+          : result.outcome === "existing_order"
+            ? "Atlas found this intent already recorded and did not submit it again. Reconcile its existing order before taking further action."
+            : result.reconcile_required
+              ? `Atlas recorded the order as ${stateLabel(result.order.state)}. The exchange outcome requires reconciliation; do not retry this intent.`
+              : result.submitted
+                ? `Atlas submitted the human-confirmed Testnet order. State: ${stateLabel(result.order.state)}.`
+                : `Atlas recorded the order as ${stateLabel(result.order.state)}.`
+      );
+      setNotice({ kind: isBlocked ? "error" : result.submitted ? "success" : "info", message });
       setPreview(null);
       setPreviewBody(null);
       setConfirmOrder(false);
+      setOwnershipConfirmed(false);
+      setPossessionConfirmed(false);
       await loadWorkspaceData(workspace.id);
     } catch (error) {
       setNotice({ kind: "error", message: error instanceof Error ? error.message : "Order request failed." });
@@ -491,7 +505,12 @@ export function ExecutionWorkspace() {
     try {
       const result = await apiFetch<ExecutionResponse>(
         `/api/v1/workspaces/${workspace.id}/execution/orders/${orderId}/${action}`,
-        { method: "POST" }
+        {
+          method: "POST",
+          ...(action === "cancel"
+            ? { body: JSON.stringify({ confirm: true, reason: "Operator confirmed cancellation in Atlas execution workspace" }) }
+            : {})
+        }
       );
       setNotice({
         kind: "success",
@@ -543,8 +562,8 @@ export function ExecutionWorkspace() {
 
   const sessionReadiness = readiness?.sessions.find((item) => item.session.id === activeSession?.id) ?? null;
   const supervisedOrderRoutesAvailable = Boolean(
-    readiness?.order_submission_enabled
-    && sessionReadiness?.supervised_testnet_ordering_available
+    readiness?.order_submission_route_enabled
+    && sessionReadiness?.order_submission_route_enabled
   );
   const busyNow = busy !== null;
 
@@ -712,7 +731,7 @@ export function ExecutionWorkspace() {
           <div>
             <span className="execution-step-label">02 / ORDER INTENT</span>
             <h2>Build an order</h2>
-            <p>Preview first. Atlas recalculates account evidence and policy/risk checks on the server.</p>
+            <p>Review the order intent first. After confirmation, Atlas rebuilds signed account evidence and runs deterministic checks on the server before submission.</p>
           </div>
           <span className="execution-route-pill">CASH-FUNDED SPOT ONLY</span>
         </div>
@@ -766,51 +785,57 @@ export function ExecutionWorkspace() {
               </label>
             ) : null}
             <div className="execution-ticket-footer">
-              <span>Preview is non-executing. Submission requires a separate human confirmation.</span>
+              <span>Local review only. No server-side risk approval or exchange request has occurred.</span>
               <button type="submit" className="execution-primary-button" disabled={!activeSession || halted || busyNow}>
                 {busy === "preview" ? <LoaderCircle size={14} className="execution-spin" /> : <Activity size={14} />}
-                Preview order
+                Review order intent
               </button>
             </div>
           </form>
-          {!activeSession ? <p className="execution-inline-warning">Open a dedicated Testnet session before creating an order preview.</p> : null}
+          {!activeSession ? <p className="execution-inline-warning">Open a dedicated Testnet session before reviewing an order intent.</p> : null}
           {halted ? <p className="execution-inline-warning">The workspace emergency stop is active. New order submissions are blocked.</p> : null}
         </div>
 
         {preview ? (
           <div className="execution-preview-card">
             <div className="execution-preview-heading">
-              <div><span className={preview.allowed ? "execution-pass-dot" : "execution-fail-dot"} /><strong>{preview.allowed ? "Pre-trade checks passed" : "Order blocked by controls"}</strong></div>
+              <div><span className="execution-pass-dot" /><strong>Intent ready for review — not yet risk-approved</strong></div>
               <span>{preview.execution_environment}</span>
             </div>
             <div className="execution-preview-grid">
               <div><small>Instrument</small><strong>{String(preview.intent.instrument_id ?? instrument)}</strong></div>
               <div><small>Side</small><strong>{String(preview.intent.side ?? side).toUpperCase()}</strong></div>
               <div><small>Quantity</small><strong>{String(preview.intent.quantity ?? quantity)}</strong></div>
-              <div><small>Reference price</small><strong>{String(preview.intent.reference_price ?? "—")}</strong></div>
-              <div><small>Policy</small><strong>{preview.pretrade.compliance?.code ?? "—"}</strong></div>
-              <div><small>Risk gate</small><strong>{preview.pretrade.risk?.rejection_codes?.join(", ") || (preview.allowed ? "Approved" : "Rejected")}</strong></div>
+              <div><small>Order type</small><strong>{String(preview.intent.order_type ?? orderType).toUpperCase()}</strong></div>
+              <div><small>Limit price</small><strong>{String(preview.intent.limit_price ?? "—")}</strong></div>
+              <div><small>Time in force</small><strong>{String(preview.intent.time_in_force ?? timeInForce)}</strong></div>
             </div>
-            {preview.pretrade.compliance?.explanation ? <p>{preview.pretrade.compliance.explanation}</p> : null}
-            {preview.pretrade.risk?.explanation ? <p>{preview.pretrade.risk.explanation}</p> : null}
-            {preview.allowed ? (
-              <>
+            <p>Atlas has not approved this order yet. The authenticated API will fetch fresh signed balances and market marks, reconcile the account against the session ledger, re-evaluate policy and risk, and submit only if every server-side gate passes.</p>
+            {side === "sell" ? (
+              <div className="execution-sell-confirmations">
                 <label className="execution-checkbox execution-confirm-checkbox">
+                  <input type="checkbox" checked={ownershipConfirmed} onChange={(event) => setOwnershipConfirmed(event.target.checked)} />
+                  <span>I confirm I own the BTC being sold.</span>
+                </label>
+                <label className="execution-checkbox execution-confirm-checkbox">
+                  <input type="checkbox" checked={possessionConfirmed} onChange={(event) => setPossessionConfirmed(event.target.checked)} />
+                  <span>I confirm I have possession/control of the BTC being sold.</span>
+                </label>
+              </div>
+            ) : null}
+            <label className="execution-checkbox execution-confirm-checkbox">
                   <input type="checkbox" checked={confirmOrder} onChange={(event) => setConfirmOrder(event.target.checked)} />
                   <span>I explicitly approve this order for submission to Binance Spot Testnet. I understand Atlas will revalidate the evidence and submit at most once.</span>
                 </label>
                 {!supervisedOrderRoutesAvailable ? <p className="execution-inline-warning">The supervised Testnet route is currently unavailable. Refresh account evidence and readiness before submitting.</p> : null}
                 <div className="execution-ticket-footer">
-                  <span>Preview is not approval. No order has been submitted yet.</span>
-                  <button type="button" className="execution-primary-button" onClick={() => void executeOrder()} disabled={!confirmOrder || busyNow || halted || !supervisedOrderRoutesAvailable}>
+                  <span>Final confirmation sends one request. Server-side policy, risk and account reconciliation can still block it.</span>
+                  <button type="button" className="execution-primary-button" onClick={() => void executeOrder()} disabled={!confirmOrder || busyNow || halted || !supervisedOrderRoutesAvailable || (side === "sell" && (!ownershipConfirmed || !possessionConfirmed))}>
                     {busy === "execute" ? <LoaderCircle size={14} className="execution-spin" /> : <ArrowUpRight size={14} />}
                     Confirm and submit
                   </button>
                 </div>
-              </>
-            ) : (
-              <p className="execution-inline-warning">No order has been submitted. Adjust the request only after reviewing the rejection details.</p>
-            )}
+              
           </div>
         ) : null}
       </section>
