@@ -208,7 +208,7 @@ export function ExecutionWorkspace() {
   const [orderType, setOrderType] = useState<"market" | "limit">("market");
   const [limitPrice, setLimitPrice] = useState("");
   const [timeInForce, setTimeInForce] = useState<"GTC" | "IOC" | "FOK">("GTC");
-  const [preview, setPreview] = useState<PreviewResponse | null>(null);
+  const [preview, setPreview] = useState<OrderIntentReview | null>(null);
   const [previewBody, setPreviewBody] = useState<Record<string, unknown> | null>(null);
   const [confirmOrder, setConfirmOrder] = useState(false);
   const [ownershipConfirmed, setOwnershipConfirmed] = useState(false);
