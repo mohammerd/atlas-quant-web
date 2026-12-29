@@ -426,6 +426,11 @@ export function MarketTerminal() {
           retryTimer = setTimeout(() => void connectSharedFeed(), 15000);
           return;
         }
+        const snapshotBody = await snapshot.json() as {
+          event?: { received_at_ms?: number };
+        };
+        const snapshotReceivedAt = snapshotBody.event?.received_at_ms;
+        lastEventAt = Number.isFinite(snapshotReceivedAt) ? Number(snapshotReceivedAt) : Date.now();
 
         const streamQuery = new URLSearchParams({
           exchange,
