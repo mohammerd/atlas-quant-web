@@ -770,6 +770,13 @@ export function ExchangeAccounts() {
               const isVerifyingTestnet = busy === `trade-check:${connection.id}`;
               const isLoadingActivity = busy === `activity:${connection.id}`;
               const isDisconnecting = busy === `disconnect:${connection.id}`;
+              const activeExecutionSession = executionSessions.find((item) =>
+                item.connection_id === connection.id && item.status === "active"
+              ) ?? null;
+              const isStartingSession = busy === `session-start:${connection.id}`;
+              const isClosingSession = activeExecutionSession
+                ? busy === `session-close:${activeExecutionSession.id}`
+                : false;
               return (
                 <article className="exchange-connection-card" key={connection.id}>
                   <div className="exchange-connection-header">
@@ -839,6 +846,70 @@ export function ExchangeAccounts() {
                       </>
                     ) : null}
                   </div>
+
+                  {connection.exchange === "binance_spot" && connection.environment === "testnet" ? (
+                    <div className="exchange-session-panel">
+                      <div className="exchange-session-heading">
+                        <div>
+                          <span className="exchange-session-eyebrow">SUPERVISED EXECUTION</span>
+                          <strong>{activeExecutionSession ? "Testnet session active" : "No active Testnet session"}</strong>
+                          <p>Virtual funds only. One supervised session is required before placing a Testnet order.</p>
+                        </div>
+                        <span className={activeExecutionSession ? "exchange-session-status active" : "exchange-session-status idle"}>
+                          {activeExecutionSession ? "ACTIVE" : "INACTIVE"}
+                        </span>
+                      </div>
+                      {activeExecutionSession ? (
+                        <>
+                          <div className="exchange-session-meta">
+                            <span>Started {formatDate(activeExecutionSession.started_at)}</span>
+                            <span>Baseline {formatQuantity(activeExecutionSession.baseline_equity)} {activeExecutionSession.quote_currency}</span>
+                          </div>
+                          <p className="exchange-session-warning">
+                            This session allows human-confirmed Testnet orders only. UTC-day activity history is not established; agent and standing-mandate execution remain disabled.
+                          </p>
+                          <button
+                            className="exchange-session-close"
+                            type="button"
+                            onClick={() => void closeTestnetSession(activeExecutionSession)}
+                            disabled={busy !== null}
+                          >
+                            {isClosingSession ? "Closing session…" : "Close Testnet session"}
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <label className="exchange-session-ack">
+                            <input
+                              type="checkbox"
+                              checked={sessionAcknowledgements[connection.id] === true}
+                              onChange={(event) => setSessionAcknowledgements((items) => ({
+                                ...items,
+                                [connection.id]: event.target.checked
+                              }))}
+                              disabled={busy !== null}
+                            />
+                            <span>I will use this dedicated Testnet account exclusively through Atlas for this session. I will not trade it manually or through another bot.</span>
+                          </label>
+                          {!connection.permission_summary.key_trade_permission_verified ? (
+                            <p className="exchange-session-warning">Verify the Testnet API key's non-executing order permission before opening a session.</p>
+                          ) : null}
+                          <button
+                            className="exchange-session-start"
+                            type="button"
+                            onClick={() => void startTestnetSession(connection)}
+                            disabled={
+                              busy !== null ||
+                              !sessionAcknowledgements[connection.id] ||
+                              !connection.permission_summary.key_trade_permission_verified
+                            }
+                          >
+                            {isStartingSession ? "Capturing account baseline…" : "Start Testnet session"}
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  ) : null}
 
                   {account ? (
                     <div className="exchange-account-snapshot">
