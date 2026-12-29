@@ -314,7 +314,7 @@ export function ExecutionWorkspace() {
         }
       );
       setNotice({ tone: "success", message: "The Testnet session is closed." });
-      await load(false);
+      await refresh();
     } catch (error) {
       setNotice({
         tone: "error",
