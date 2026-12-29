@@ -16,7 +16,7 @@ import { authClient } from "@/lib/auth/client";
 import { atlasApiUrl } from "@/lib/atlas-api";
 
 type Exchange = "binance_spot" | "bitget_uta";
-type Environment = "production" | "testnet";
+type Environment = "production" | "testnet" | "demo";
 
 type Workspace = { id: string; name: string; role: string };
 
@@ -179,7 +179,7 @@ function formatDate(value: number | string | null | undefined): string {
 }
 
 function providerLabel(exchange: Exchange, environment: Environment = "production"): string {
-  if (exchange === "bitget_uta") return "Bitget UTA";
+  if (exchange === "bitget_uta") return environment === "demo" ? "Bitget UTA Demo" : "Bitget UTA";
   return environment === "testnet" ? "Binance Spot Testnet" : "Binance Spot";
 }
 
@@ -207,6 +207,7 @@ export function ExchangeAccounts() {
   const [showForm, setShowForm] = useState(false);
   const [exchange, setExchange] = useState<Exchange>("binance_spot");
   const [binanceEnvironment, setBinanceEnvironment] = useState<Environment>("testnet");
+  const [bitgetEnvironment, setBitgetEnvironment] = useState<Environment>("demo");
   const [binanceKeyType, setBinanceKeyType] = useState<"hmac" | "ed25519">("hmac");
   const [label, setLabel] = useState("Binance Spot Testnet");
   const [apiKey, setApiKey] = useState("");
@@ -297,6 +298,7 @@ export function ExchangeAccounts() {
         body.environment = binanceEnvironment;
         body.binance_key_type = binanceKeyType;
       } else {
+        body.environment = bitgetEnvironment;
         body.api_passphrase = apiPassphrase;
         body.trade_api_key = tradeApiKey;
         body.trade_api_secret = tradeApiSecret;
@@ -516,7 +518,7 @@ export function ExchangeAccounts() {
                 <select value={exchange} onChange={(event) => {
                   const next = event.target.value as Exchange;
                   setExchange(next);
-                  setLabel(providerLabel(next, next === "binance_spot" ? binanceEnvironment : "production"));
+                  setLabel(providerLabel(next, next === "binance_spot" ? binanceEnvironment : bitgetEnvironment));
                   setNotice(null);
                 }}>
                   <option value="binance_spot">Binance Spot</option>
@@ -542,6 +544,23 @@ export function ExchangeAccounts() {
                   }}
                 >
                   <option value="testnet">Spot Testnet · virtual funds</option>
+                  <option value="production">Production · real funds</option>
+                </select>
+              </label>
+            ) : null}
+            {exchange === "bitget_uta" ? (
+              <label>
+                Bitget environment
+                <select
+                  value={bitgetEnvironment}
+                  onChange={(event) => {
+                    const next = event.target.value as Environment;
+                    setBitgetEnvironment(next);
+                    setLabel(providerLabel("bitget_uta", next));
+                    setNotice(null);
+                  }}
+                >
+                  <option value="demo">UTA Demo · virtual funds</option>
                   <option value="production">Production · real funds</option>
                 </select>
               </label>
@@ -603,12 +622,14 @@ export function ExchangeAccounts() {
                 )
               ) : (
                 <>
-                  <strong>Bitget UTA key requirements</strong>
+                  <strong>{bitgetEnvironment === "demo" ? "Bitget UTA Demo · virtual funds only" : "Bitget UTA Production · real funds"}</strong>
                   <ul>
+                    <li>{bitgetEnvironment === "demo" ? "Create both API keys while Bitget is switched to UTA Demo mode. Production API keys do not work in Demo mode." : "Use dedicated Production API keys. Production credentials are kept separate from UTA Demo credentials."}</li>
                     <li>Account key: set permission type to <strong>Read-only</strong> and select <strong>UTA management</strong> only. Atlas uses it for account settings and balances.</li>
                     <li>Trading key: set permission type to <strong>Read &amp; write</strong> and select <strong>UTA trade</strong> only. Atlas uses it for order placement, cancellation and order/fill reads.</li>
                     <li>Do not select withdrawals, futures-copy permissions or UTA management write. Both keys must be IP-whitelisted and belong to the same Bitget UID.</li>
-                    <li>Bitget requires an IP whitelist. The hosted Vercel deployment needs a stable outbound IP before live Bitget requests will pass the exchange&apos;s IP check.</li>
+                    <li>Bitget requires an IP whitelist. The hosted Vercel deployment needs a stable outbound IP before private Bitget requests will pass the exchange&apos;s IP check.</li>
+                    {bitgetEnvironment === "demo" ? <li>Atlas automatically sends Bitget&apos;s required <code>paptrading: 1</code> header for Demo requests. The header does not convert Production keys into Demo keys.</li> : null}
                   </ul>
                 </>
               )}
@@ -687,6 +708,9 @@ export function ExchangeAccounts() {
 
                   <div className="exchange-permission-chips">
                     <span><ShieldCheck size={13} /> Read access verified</span>
+                    {connection.exchange === "bitget_uta" && connection.environment === "demo" ? (
+                      <span>UTA Demo · virtual funds only</span>
+                    ) : null}
                     {connection.exchange === "binance_spot" && connection.environment === "testnet" ? (
                       <>
                         <span>Account Spot trading {connection.permission_summary.account_spot_trading_enabled ? "enabled" : "not confirmed"}</span>
