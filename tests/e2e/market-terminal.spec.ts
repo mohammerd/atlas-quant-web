@@ -98,7 +98,9 @@ test("market terminal switches requested assets, exchanges, and candle intervals
       onerror: ((event: Event) => void) | null = null;
       onclose: ((event: CloseEvent) => void) | null = null;
 
-      constructor(_url: string) {
+      constructor(url: string) {
+        (window as unknown as { __marketFeedCursor?: string }).__marketFeedCursor =
+          new URL(url, window.location.origin).searchParams.get("after_event_id") ?? undefined;
         window.setTimeout(() => {
           this.readyState = MockWebSocket.OPEN;
           this.onopen?.(new Event("open"));
@@ -178,6 +180,7 @@ test("market terminal consumes shared SSE data when the Atlas feed is fresh", as
       body: JSON.stringify({
         fresh: true,
         age_ms: 25,
+        last_event_id: "12345-0",
         event: { received_at_ms: Date.now() - 25 }
       })
     });
@@ -278,6 +281,9 @@ test("market terminal consumes shared SSE data when the Atlas feed is fresh", as
   await page.goto("/markets");
 
   await expect(page.getByText("ATLAS SHARED LIVE FEED")).toBeVisible();
+  await expect.poll(() =>
+    page.evaluate(() => (window as unknown as { __marketFeedCursor?: string }).__marketFeedCursor)
+  ).toBe("12345-0");
   await expect(page.getByTestId("market-shared-btc-price")).toContainText("BTCUSDT shared price $42,000.50");
   await expect(page.locator(".market-stream-status")).toContainText("LIVE STREAM");
   await expect(page.locator(".market-chart-error")).toHaveCount(0);
