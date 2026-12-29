@@ -5,6 +5,7 @@ test("execution workspace requires a dedicated session, preview and explicit ord
   const connectionId = "00000000-0000-4000-8000-000000000002";
   const sessionId = "00000000-0000-4000-8000-000000000003";
   let activeSession: Record<string, unknown> | null = null;
+  let activityRefreshed = false;
   let savedOrder: Record<string, unknown> | null = null;
   const requests: Array<{ path: string; method: string; body?: Record<string, unknown> }> = [];
 
@@ -93,9 +94,9 @@ test("execution workspace requires a dedicated session, preview and explicit ord
       const current = activeSession ? [{
         session: activeSession,
         connection_status: "connected",
-        daily_baseline: { status: "unavailable", reason_code: "utc_daily_baseline_missing" },
+        daily_baseline: { status: activityRefreshed ? "available" : "unavailable", reason_code: activityRefreshed ? undefined : "utc_daily_baseline_missing" },
         latest_account_snapshot: { status: "fresh", age_seconds: 3, open_order_count: 0 },
-        activity_coverage: { status: "not_established", orders_today: null, daily_loss: null },
+        activity_coverage: activityRefreshed ? { status: "complete", orders_today: 0, daily_loss: "0" } : { status: "not_established", orders_today: null, daily_loss: null },
         execution_ready: false,
         order_submission_enabled: false,
         autonomous_execution_enabled: false,
@@ -145,6 +146,7 @@ test("execution workspace requires a dedicated session, preview and explicit ord
       return;
     }
     if (path.endsWith(`/execution/sessions/${sessionId}/refresh-evidence`) && method === "POST") {
+      activityRefreshed = true;
       await route.fulfill({
         status: 200,
         contentType: "application/json",
