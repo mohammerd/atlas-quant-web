@@ -1,7 +1,9 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ArrowRight, LoaderCircle } from "lucide-react";
 import { authClient } from "@/lib/auth/client";
 
 type VerifyEmailFormProps = {
@@ -39,13 +41,13 @@ export function VerifyEmailForm({ email }: VerifyEmailFormProps) {
   }
 
   return (
-    <section className="auth-card">
+    <section className="auth-card" aria-labelledby="auth-form-title">
       <div className="auth-card-heading">
-        <span className="auth-eyebrow">EMAIL VERIFICATION</span>
-        <h1>Check your inbox</h1>
+        <span className="auth-eyebrow">ONE MORE STEP</span>
+        <h1 id="auth-form-title">Verify your email</h1>
         <p>
-          Enter the verification code sent to <strong>{email}</strong>. The code is
-          time-limited.
+          Enter the time-limited verification code sent to <strong>{email}</strong>.
+          This confirms ownership of your email address.
         </p>
       </div>
 
@@ -65,11 +67,24 @@ export function VerifyEmailForm({ email }: VerifyEmailFormProps) {
         </label>
         {error ? <p className="auth-error" role="alert">{error}</p> : null}
         <button className="auth-submit" disabled={busy} type="submit">
-          {busy ? "Verifying…" : "Verify email"}
+          {busy ? (
+            <>
+              <LoaderCircle className="auth-loading-icon" size={16} aria-hidden="true" />
+              <span>Verifying email…</span>
+            </>
+          ) : (
+            <>
+              <span>Verify email</span>
+              <ArrowRight size={16} aria-hidden="true" />
+            </>
+          )}
         </button>
       </form>
       <p className="auth-switch">
-        Wrong email address? <a href="/auth/sign-up">Create the account again</a>
+        Using the wrong email? <Link href="/auth/sign-up">Return to sign up</Link>
+      </p>
+      <p className="auth-footnote">
+        Email verification is completed before opening your Atlas workspace.
       </p>
     </section>
   );
