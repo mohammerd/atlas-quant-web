@@ -368,11 +368,11 @@ export function ExecutionWorkspace() {
     setNotice(null);
     try {
       await apiFetch(
-        `/api/v1/workspaces/${workspace.id}/exchange-connections/${activeSession.connection_id}/account`,
+        `/api/v1/workspaces/${workspace.id}/execution/sessions/${activeSession.id}/refresh-evidence`,
         { method: "POST" }
       );
       await loadWorkspaceData(workspace.id);
-      setNotice({ kind: "success", message: "Fresh signed account evidence captured and readiness recalculated." });
+      setNotice({ kind: "success", message: "BTC/USDT orders, fills and balances reconciled; readiness recalculated." });
     } catch (error) {
       setNotice({ kind: "error", message: error instanceof Error ? error.message : "Could not refresh Testnet account evidence." });
     } finally {
@@ -543,7 +543,7 @@ export function ExecutionWorkspace() {
 
   const sessionReadiness = readiness?.sessions.find((item) => item.session.id === activeSession?.id) ?? null;
   const supervisedOrderRoutesAvailable = Boolean(
-    readiness?.order_submission_enabled
+    readiness?.supervised_testnet_ordering_available
     && sessionReadiness?.supervised_testnet_ordering_available
   );
   const busyNow = busy !== null;
@@ -692,7 +692,20 @@ export function ExecutionWorkspace() {
         <div className="execution-readiness-card">
           <div className="execution-readiness-heading">
             <div><ShieldAlert size={17} /><strong>Readiness and evidence</strong></div>
-            <span className="execution-readiness-badge">NOT AUTONOMOUSLY READY</span>
+            <div className="execution-readiness-actions">
+              <span className="execution-readiness-badge">NOT AUTONOMOUSLY READY</span>
+              {activeSession ? (
+                <button
+                  type="button"
+                  className="execution-quiet-button"
+                  onClick={() => void refreshAccountEvidence()}
+                  disabled={busyNow}
+                >
+                  {busy === "account-refresh" ? <LoaderCircle size={13} className="execution-spin" /> : <RefreshCw size={13} />}
+                  Refresh BTC/USDT evidence
+                </button>
+              ) : null}
+            </div>
           </div>
           <div className="execution-readiness-grid">
             <div><small>Latest account valuation</small><strong>{sessionReadiness?.latest_account_snapshot.status ?? "Not checked"}</strong></div>
