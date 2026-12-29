@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("execution workspace requires a dedicated session, preview and explicit order confirmation", async ({ page }) => {
+test("execution workspace requires a dedicated session, intent review and explicit order confirmation", async ({ page }) => {
   const workspaceId = "00000000-0000-4000-8000-000000000001";
   const connectionId = "00000000-0000-4000-8000-000000000002";
   const sessionId = "00000000-0000-4000-8000-000000000003";
@@ -195,7 +195,7 @@ test("execution workspace requires a dedicated session, preview and explicit ord
   await expect(page.getByText("SESSION ACTIVE")).toBeVisible();
 
   await page.getByLabel("Quantity (base)").fill("0.002");
-  await page.getByRole("button", { name: "Preview order" }).click();
+  await page.getByRole("button", { name: "Review order intent" }).click();
   await expect(page.getByText("Intent ready for review — not yet risk-approved")).toBeVisible();
   await expect(page.getByText(/No server-side risk approval or exchange request has occurred/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Confirm and submit" })).toBeDisabled();
