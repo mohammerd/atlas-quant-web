@@ -13,7 +13,8 @@ import {
   Wallet,
   ScrollText,
   ShieldCheck,
-  X
+  X,
+  Zap
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { AtlasAccount } from "@/components/atlas-account";
@@ -28,7 +29,8 @@ const navigation = [
       { href: "/datasets", label: "Datasets", icon: Database },
       { href: "/experiments", label: "Experiments", icon: FlaskConical },
       { href: "/paper", label: "Paper portfolio", icon: Wallet },
-      { href: "/accounts", label: "Exchange accounts", icon: Link2 }
+      { href: "/accounts", label: "Exchange accounts", icon: Link2 },
+      { href: "/trade", label: "Execution", icon: Zap }
     ]
   },
   {
@@ -123,10 +125,10 @@ function Sidebar({
 
       <section className="execution-card" aria-label="Execution boundary">
         <div className="execution-title">
-          <Activity size={14} aria-hidden="true" /> Public market data
+          <ShieldCheck size={14} aria-hidden="true" /> Execution controls
         </div>
         <p className="execution-copy">
-          Live public spot prices and candles are separate from private exchange-account access and order execution.
+          Supervised Binance Spot Testnet only. Every order requires a fresh Atlas risk preview and explicit human confirmation.
         </p>
       </section>
 
