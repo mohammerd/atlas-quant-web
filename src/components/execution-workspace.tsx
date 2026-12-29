@@ -186,13 +186,13 @@ export function ExecutionWorkspace() {
         message: error instanceof Error ? error.message : "Could not load execution readiness."
       });
     } finally {
-      if (showSpinner) setLoading(false);
+      setLoading(false);
     }
   }, [apiFetch]);
 
   useEffect(() => {
     if (isPending || !session?.user) return;
-    void load();
+    void load(false);
   }, [isPending, session?.user, load]);
 
   const eligibleConnections = useMemo(
