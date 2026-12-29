@@ -213,8 +213,38 @@ export function AgentWorkbench() {
   }, [loadJobs]);
 
   useEffect(() => {
-    void refreshWorkspace();
-  }, [refreshWorkspace]);
+    let active = true;
+
+    async function initializeWorkspace() {
+      try {
+        const profile = await apiRequest<CurrentUserResponse>("/api/v1/me");
+        if (!active) return;
+        const workspace = profile.workspaces[0];
+        if (!workspace) {
+          throw new Error("Your account does not have an Atlas workspace yet.");
+        }
+        setWorkspaceId(workspace.id);
+        setWorkspaceName(workspace.name);
+
+        const history = await apiRequest<JobListResponse>(
+          `/api/v1/workspaces/${workspace.id}/agent-jobs?limit=30`,
+        );
+        if (!active) return;
+        setJobs(history.jobs);
+      } catch (cause) {
+        if (active) {
+          setError(cause instanceof Error ? cause.message : "Could not load the Atlas workspace.");
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    void initializeWorkspace();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!workspaceId || !activeJob || !isPending(activeJob.status)) return;
