@@ -332,6 +332,11 @@ export function ExecutionWorkspace() {
           eyebrow="Workspace / Execution"
           title="Execution control"
           description="Sign in to inspect the sandbox session and qualification evidence for your Atlas workspace."
+          action={
+            <StatusChip tone="warning">
+              <span className="execution-chip-content"><ShieldAlert size={13} /> Submission disabled</span>
+            </StatusChip>
+          }
         />
         <Panel title="Authentication required" subtitle="Execution readiness is restricted to authenticated workspace administrators.">
           <div className="execution-no-account">
