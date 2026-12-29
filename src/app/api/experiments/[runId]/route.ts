@@ -26,7 +26,7 @@ function runsDirectory(): string {
   return configured
     ? isAbsolute(configured)
       ? configured
-      : resolve(process.cwd(), configured)
+      : resolve(/* turbopackIgnore: true */ process.cwd(), configured)
     : resolve(process.cwd(), "../../.atlas/runs");
 }
 
