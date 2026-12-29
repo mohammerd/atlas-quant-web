@@ -28,7 +28,7 @@ test.describe("Atlas authentication experience", () => {
     await expect(page.locator('input[autocomplete="new-password"]').first()).toBeVisible();
     await expect(page.getByLabel("Confirm password")).toBeVisible();
     await expect(page.getByRole("button", { name: "Create account" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/auth/sign-in");
+    await expect(page.locator(".auth-switch a")).toHaveAttribute("href", "/auth/sign-in");
   });
 
   test("email verification uses the same branded account shell", async ({ page }) => {
