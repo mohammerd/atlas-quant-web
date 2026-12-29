@@ -71,7 +71,14 @@ type OrderRecord = {
 
 type PreviewResponse = {
   allowed: boolean;
-  intent: Record<string, unknown>;
+  intent: {
+    instrument_id: string;
+    side: "buy" | "sell";
+    quantity: string;
+    order_type: "market" | "limit";
+    limit_price: string | null;
+    time_in_force: string;
+  };
   pretrade: OrderRecord["pretrade"];
   risk_evidence: {
     environment: string;
@@ -230,6 +237,23 @@ export function TestnetOrderTicket({ instrumentId }: { instrumentId: string }) {
     item.connection_id === connectionId && item.status === "active"
   ) ?? null;
   const currentOrder = latestOrder?.order ?? null;
+  const previewMatchesCurrentTicket = Boolean(
+    preview
+    && activeSession
+    && preview.connection_id === connectionId
+    && preview.session_id === activeSession.id
+    && preview.intent.instrument_id === instrumentId
+    && preview.intent.side === side
+    && preview.intent.quantity === quantity
+    && preview.intent.order_type === orderType
+    && preview.intent.limit_price === (orderType === "limit" ? limitPrice : null)
+    && preview.intent.time_in_force === (orderType === "limit" ? timeInForce : "GTC")
+  );
+
+  useEffect(() => {
+    setPreview(null);
+    setIntentId("");
+  }, [instrumentId]);
 
   function clearPreview() {
     setPreview(null);
@@ -241,6 +265,9 @@ export function TestnetOrderTicket({ instrumentId }: { instrumentId: string }) {
     if (!workspace || !connectionId) return;
     setBusy("preview");
     setNotice(null);
+    setPreview(null);
+    setIntentId("");
+    setLatestOrder(null);
     const nextIntentId = crypto.randomUUID();
     const body = {
       intent_id: nextIntentId,
@@ -278,7 +305,20 @@ export function TestnetOrderTicket({ instrumentId }: { instrumentId: string }) {
   }
 
   async function handleExecute() {
-    if (!workspace || !preview || !intentId || !preview.allowed || !activeSession) return;
+    if (
+      !workspace
+      || !preview
+      || !intentId
+      || !preview.allowed
+      || !activeSession
+      || !previewMatchesCurrentTicket
+    ) {
+      setNotice({
+        kind: "error",
+        message: "The order terms or execution session changed after preview. Run a fresh pre-trade check before submitting."
+      });
+      return;
+    }
     setBusy("execute");
     setNotice(null);
     try {
@@ -511,7 +551,7 @@ export function TestnetOrderTicket({ instrumentId }: { instrumentId: string }) {
               {preview.pretrade.risk.rejection_codes.map((code) => <li key={code}>{titleCase(code)}</li>)}
             </ul>
           ) : null}
-          {preview.allowed && !latestOrder ? (
+          {preview.allowed && previewMatchesCurrentTicket && !latestOrder ? (
             <div className="testnet-ticket-confirmation">
               <p><strong>Confirm submission to Binance Spot Testnet?</strong> Atlas will refresh the account and market evidence, re-run all gates, record your approval and submit this order once. If the outcome is uncertain, Atlas will show it as unknown and require reconciliation; it will not retry blindly.</p>
               <button className="testnet-ticket-primary confirm" type="button" onClick={() => void handleExecute()} disabled={busy !== null || !activeSession}>
