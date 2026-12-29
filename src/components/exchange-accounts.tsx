@@ -159,6 +159,20 @@ type UserProfile = {
   workspaces: Workspace[];
 };
 
+type ExecutionSession = {
+  id: string;
+  connection_id: string;
+  exchange: string;
+  environment: string;
+  quote_currency: string;
+  baseline_equity: string;
+  peak_equity: string;
+  started_at: string;
+  status: "active" | "closed";
+  execution_ready: boolean;
+  readiness_blockers: string[];
+};
+
 type Notice = { kind: "success" | "error" | "info"; message: string };
 
 const DEFAULT_SYMBOL = "BTCUSDT";
@@ -199,6 +213,8 @@ export function ExchangeAccounts() {
   const { data: session, isPending } = authClient.useSession();
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [connections, setConnections] = useState<Connection[]>([]);
+  const [executionSessions, setExecutionSessions] = useState<ExecutionSession[]>([]);
+  const [sessionAcknowledgements, setSessionAcknowledgements] = useState<Record<string, boolean>>({});
   const [snapshots, setSnapshots] = useState<Record<string, AccountSnapshot>>({});
   const [activities, setActivities] = useState<Record<string, Activity>>({});
   const [loading, setLoading] = useState(true);
@@ -251,6 +267,13 @@ export function ExchangeAccounts() {
     setConnections(rows);
   }, [apiFetch]);
 
+  const loadExecutionSessions = useCallback(async (workspaceId: string) => {
+    const result = await apiFetch<{ sessions: ExecutionSession[] }>(
+      `/api/v1/workspaces/${workspaceId}/execution/sessions/active`
+    );
+    setExecutionSessions(result.sessions);
+  }, [apiFetch]);
+
   useEffect(() => {
     let active = true;
     async function bootstrap() {
@@ -262,10 +285,18 @@ export function ExchangeAccounts() {
         const firstWorkspace = profile.workspaces[0] ?? null;
         setWorkspace(firstWorkspace);
         if (firstWorkspace) {
-          const rows = await apiFetch<Connection[]>(
-            `/api/v1/workspaces/${firstWorkspace.id}/exchange-connections`
-          );
-          if (active) setConnections(rows);
+          const [rows, sessionResult] = await Promise.all([
+            apiFetch<Connection[]>(
+              `/api/v1/workspaces/${firstWorkspace.id}/exchange-connections`
+            ),
+            apiFetch<{ sessions: ExecutionSession[] }>(
+              `/api/v1/workspaces/${firstWorkspace.id}/execution/sessions/active`
+            )
+          ]);
+          if (active) {
+            setConnections(rows);
+            setExecutionSessions(sessionResult.sessions);
+          }
         } else if (active) {
           setNotice({ kind: "error", message: "No Atlas workspace is available for this account." });
         }
@@ -281,6 +312,75 @@ export function ExchangeAccounts() {
     void bootstrap();
     return () => { active = false; };
   }, [apiFetch, isPending, session?.user]);
+
+
+  async function startTestnetSession(connection: Connection) {
+    if (!workspace || connection.exchange !== "binance_spot" || connection.environment !== "testnet") return;
+    if (!connection.permission_summary.key_trade_permission_verified) {
+      setNotice({ kind: "error", message: "Verify this Binance Testnet API key before starting an execution session." });
+      return;
+    }
+    if (sessionAcknowledgements[connection.id] !== true) return;
+    setBusy(`session-start:${connection.id}`);
+    setNotice(null);
+    try {
+      const result = await apiFetch<{
+        session: ExecutionSession;
+        execution_ready: boolean;
+        readiness_blockers: string[];
+      }>(`/api/v1/workspaces/${workspace.id}/execution/sessions`, {
+        method: "POST",
+        body: JSON.stringify({
+          connection_id: connection.id,
+          exclusive_atlas_control: true
+        })
+      });
+      setExecutionSessions((items) => [
+        ...items.filter((item) => item.status !== "active"),
+        result.session
+      ]);
+      setNotice({
+        kind: "success",
+        message: "Binance Spot Testnet session opened. Atlas is limited to supervised human-approved orders; agent and standing-mandate execution remain disabled."
+      });
+      await refreshAccount(connection.id, false);
+    } catch (error) {
+      setNotice({
+        kind: "error",
+        message: error instanceof Error ? error.message : "Could not open the Testnet execution session."
+      });
+      await loadExecutionSessions(workspace.id).catch(() => undefined);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function closeTestnetSession(activeSession: ExecutionSession) {
+    if (!workspace) return;
+    setBusy(`session-close:${activeSession.id}`);
+    setNotice(null);
+    try {
+      await apiFetch<{ session: ExecutionSession }>(
+        `/api/v1/workspaces/${workspace.id}/execution/sessions/${activeSession.id}/close`,
+        {
+          method: "POST",
+          body: JSON.stringify({ reason: "Session closed by the workspace operator in Atlas Accounts." })
+        }
+      );
+      setExecutionSessions((items) => items.map((item) =>
+        item.id === activeSession.id ? { ...item, status: "closed" } : item
+      ));
+      setNotice({ kind: "success", message: "Testnet execution session closed." });
+    } catch (error) {
+      setNotice({
+        kind: "error",
+        message: error instanceof Error ? error.message : "Could not close the Testnet session."
+      });
+      await loadExecutionSessions(workspace.id).catch(() => undefined);
+    } finally {
+      setBusy(null);
+    }
+  }
 
   async function handleConnect(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
