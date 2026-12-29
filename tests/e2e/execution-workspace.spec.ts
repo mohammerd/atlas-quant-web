@@ -98,8 +98,8 @@ test("execution workspace requires a dedicated session, preview and explicit ord
         activity_coverage: { status: "not_established", orders_today: null, daily_loss: null },
         execution_ready: false,
         order_submission_enabled: false,
-        autonomous_order_submission_enabled: false,
-        supervised_testnet_order_routes_available: true,
+        autonomous_execution_enabled: false,
+        supervised_testnet_ordering_available: true,
         readiness_blockers: [
           { code: "utc_daily_baseline_missing", message: "No verified UTC-day opening equity baseline exists for this account today." },
           { code: "account_wide_activity_coverage_not_established", message: "Complete account-wide order and fill history is not yet persisted and reconciled for this session." },
@@ -113,9 +113,9 @@ test("execution workspace requires a dedicated session, preview and explicit ord
           checked_at: "2026-12-29T12:05:00Z",
           halted: false,
           execution_ready: false,
-          order_submission_enabled: false,
-          autonomous_order_submission_enabled: false,
-          supervised_testnet_order_routes_available: true,
+          order_submission_enabled: true,
+          autonomous_execution_enabled: false,
+          supervised_testnet_ordering_available: true,
           sessions: current,
           readiness_blockers: []
         })
