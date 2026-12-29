@@ -23,8 +23,7 @@ Astryx Core and the Neutral theme
 Copyright © Meta Platforms, Inc. and affiliates.
 Distributed under the MIT License.
 
-Atlas uses the prebuilt React components and theme packages from
-https://github.com/meta/astryx. The Astryx CLI is used for component and
-design-system authoring guidance. Each package retains its upstream MIT
-license and copyright notice; see the installed package distributions and
-the upstream repository for the complete license text.
+Atlas uses the prebuilt React components and Neutral theme from
+https://github.com/meta/astryx. The installed packages retain their upstream
+MIT license and copyright notices; see the package distributions and upstream
+repository for the complete license text.
