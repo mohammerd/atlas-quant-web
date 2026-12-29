@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import Link from "next/link";
 import {
   AlertTriangle,
-  ArrowDownToLine,
   ArrowUpFromLine,
   CheckCircle2,
   CircleHelp,
@@ -235,7 +234,6 @@ export function TestnetOrderTicket({ instrumentId }: { instrumentId: string }) {
   function clearPreview() {
     setPreview(null);
     setIntentId("");
-    setLatestOrder(null);
   }
 
   async function handlePreview(event: FormEvent<HTMLFormElement>) {
@@ -513,7 +511,7 @@ export function TestnetOrderTicket({ instrumentId }: { instrumentId: string }) {
               {preview.pretrade.risk.rejection_codes.map((code) => <li key={code}>{titleCase(code)}</li>)}
             </ul>
           ) : null}
-          {preview.allowed ? (
+          {preview.allowed && !latestOrder ? (
             <div className="testnet-ticket-confirmation">
               <p><strong>Confirm submission to Binance Spot Testnet?</strong> Atlas will refresh the account and market evidence, re-run all gates, record your approval and submit this order once. If the outcome is uncertain, Atlas will show it as unknown and require reconciliation; it will not retry blindly.</p>
               <button className="testnet-ticket-primary confirm" type="button" onClick={() => void handleExecute()} disabled={busy !== null || !activeSession}>
