@@ -110,6 +110,20 @@ type AccountSnapshot = {
   last_synced_at: string;
 };
 
+type ActivityCoverage = {
+  status: "complete" | "incomplete" | "not_established";
+  complete: boolean;
+  window_start?: string;
+  window_end?: string;
+  orders_complete?: boolean;
+  fills_complete?: boolean;
+  order_requests?: number;
+  fill_requests?: number;
+  unresolved_order_windows?: number[][];
+  unresolved_fill_windows?: number[][];
+  reason?: string;
+};
+
 type Activity = {
   exchange: Exchange;
   environment: Environment;
@@ -137,6 +151,7 @@ type Activity = {
     fee_asset: string | null;
     created_at: number | string | null;
   }>;
+  coverage?: ActivityCoverage;
   fetched_at: string;
 };
 
@@ -826,6 +841,19 @@ export function ExchangeAccounts() {
                   ) : null}
                   {activity ? (
                     <div className="exchange-activity-results">
+                      {activity.coverage ? (
+                        <div className="exchange-inline-info" role="status">
+                          {activity.coverage.complete
+                            ? `Complete ${activity.symbol} order and fill coverage for the UTC-day window.`
+                            : `History coverage is ${activity.coverage.status.replace("_", " ")} for ${activity.symbol}; do not treat missing activity as zero.`}
+                          {activity.coverage.window_start && activity.coverage.window_end
+                            ? ` Window: ${formatDate(activity.coverage.window_start)} – ${formatDate(activity.coverage.window_end)}.`
+                            : null}
+                          {activity.coverage.reason ? ` ${activity.coverage.reason}` : null}
+                          {activity.coverage.orders_complete === false ? " Order history is incomplete." : null}
+                          {activity.coverage.fills_complete === false ? " Fill history is incomplete." : null}
+                        </div>
+                      ) : null}
                       <div className="exchange-subheading"><h4>{activity.symbol} orders</h4><span>{activity.orders.length} results</span></div>
                       {activity.orders.length === 0 ? <p className="exchange-muted-copy">No orders returned for this pair.</p> : (
                         <div className="exchange-table-scroll">
