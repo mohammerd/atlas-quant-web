@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { Activity, ArrowUpRight, Layers3, ShieldCheck } from "lucide-react";
+import { Badge } from "@astryxdesign/core/Badge";
 import { AtlasMark } from "@/components/atlas-mark";
 
 export function AuthLayout({ children }: { children: ReactNode }) {
@@ -18,7 +19,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
               <small>QUANT</small>
             </span>
           </Link>
-          <span className="auth-edition">PRIVATE WORKSPACE</span>
+          <Badge label="PRIVATE WORKSPACE" variant="neutral" />
         </div>
 
         <div className="auth-visual-content">

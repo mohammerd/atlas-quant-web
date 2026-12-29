@@ -16,3 +16,14 @@ Lucide icons are distributed under the ISC License. See https://github.com/lucid
 ## Other dashboard dependencies
 
 The dashboard's direct dependencies are declared in apps/dashboard/package.json. This includes Next.js, React, Tailwind CSS, Radix UI, Playwright and supporting packages. Their respective licenses and notices remain in force; consult the exact installed package distributions and preserve all applicable notices when redistributing them. The inventory in docs/OPEN_SOURCE_INVENTORY.md records the current known direct dependency license families but is not a complete transitive software bill of materials.
+
+## Astryx Design System
+
+Astryx Core and the Neutral theme
+Copyright © Meta Platforms, Inc. and affiliates.
+Distributed under the MIT License.
+
+Atlas uses the prebuilt React components and Neutral theme from
+https://github.com/meta/astryx. The installed packages retain their upstream
+MIT license and copyright notices; see the package distributions and upstream
+repository for the complete license text.

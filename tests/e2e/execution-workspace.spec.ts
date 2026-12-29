@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("execution workspace requires a dedicated session, preview and explicit order confirmation", async ({ page }) => {
+test("execution workspace requires a dedicated session, intent review and explicit order confirmation", async ({ page }) => {
   const workspaceId = "00000000-0000-4000-8000-000000000001";
   const connectionId = "00000000-0000-4000-8000-000000000002";
   const sessionId = "00000000-0000-4000-8000-000000000003";
@@ -98,8 +98,8 @@ test("execution workspace requires a dedicated session, preview and explicit ord
         activity_coverage: { status: "not_established", orders_today: null, daily_loss: null },
         execution_ready: false,
         order_submission_enabled: false,
+        order_submission_route_enabled: true,
         autonomous_execution_enabled: false,
-        supervised_testnet_ordering_available: true,
         readiness_blockers: [
           { code: "utc_daily_baseline_missing", message: "No verified UTC-day opening equity baseline exists for this account today." },
           { code: "account_wide_activity_coverage_not_established", message: "Complete account-wide order and fill history is not yet persisted and reconciled for this session." },
@@ -113,9 +113,9 @@ test("execution workspace requires a dedicated session, preview and explicit ord
           checked_at: "2026-12-29T12:05:00Z",
           halted: false,
           execution_ready: false,
-          order_submission_enabled: true,
+          order_submission_enabled: false,
+          order_submission_route_enabled: true,
           autonomous_execution_enabled: false,
-          supervised_testnet_ordering_available: true,
           sessions: current,
           readiness_blockers: []
         })
@@ -144,37 +144,9 @@ test("execution workspace requires a dedicated session, preview and explicit ord
       });
       return;
     }
-    if (path.endsWith("/orders/preview") && method === "POST") {
+    if (path.endsWith("/orders/submit") && method === "POST") {
       expect(body?.connection_id).toBe(connectionId);
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          allowed: true,
-          intent: {
-            intent_id: body?.intent_id,
-            instrument_id: body?.instrument_id,
-            side: body?.side,
-            quantity: body?.quantity,
-            reference_price: "50000"
-          },
-          pretrade: {
-            allowed: true,
-            compliance: { code: "policy_checks_passed", explanation: "Policy checks passed." },
-            risk: { rejection_codes: [], explanation: "Risk checks passed." }
-          },
-          risk_evidence: { environment: "testnet", session_loss_scope: "session_start_equity_only" },
-          session_id: sessionId,
-          connection_id: connectionId,
-          execution_environment: "Binance Spot Testnet",
-          human_confirmation_required: true,
-          autonomous_execution_enabled: false
-        })
-      });
-      return;
-    }
-    if (path.endsWith("/orders/execute") && method === "POST") {
-      expect(body?.confirm).toBe(true);
+      expect(body?.confirm_testnet_order).toBe(true);
       savedOrder = {
         order_id: "atlas-order-001",
         workspace_id: workspaceId,
@@ -197,7 +169,13 @@ test("execution workspace requires a dedicated session, preview and explicit ord
       await route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ order: savedOrder, duplicate_request: false })
+        body: JSON.stringify({
+          order: savedOrder,
+          pretrade: { allowed: true, risk: { rejection_codes: [] } },
+          submitted: true,
+          outcome: "submitted",
+          reconcile_required: true
+        })
       });
       return;
     }
@@ -217,8 +195,9 @@ test("execution workspace requires a dedicated session, preview and explicit ord
   await expect(page.getByText("SESSION ACTIVE")).toBeVisible();
 
   await page.getByLabel("Quantity (base)").fill("0.002");
-  await page.getByRole("button", { name: "Preview order" }).click();
-  await expect(page.getByText("Pre-trade checks passed")).toBeVisible();
+  await page.getByRole("button", { name: "Review order intent" }).click();
+  await expect(page.getByText("Intent ready for review — not yet risk-approved")).toBeVisible();
+  await expect(page.getByText(/No server-side risk approval or exchange request has occurred/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Confirm and submit" })).toBeDisabled();
 
   await page.getByRole("checkbox", {
@@ -228,6 +207,6 @@ test("execution workspace requires a dedicated session, preview and explicit ord
   await page.getByRole("button", { name: "Confirm and submit" }).click();
 
   await expect(page.getByText("submitted", { exact: false }).last()).toBeVisible();
-  expect(requests.filter((item) => item.path.endsWith("/orders/execute"))).toHaveLength(1);
-  expect(requests.find((item) => item.path.endsWith("/orders/execute"))?.body?.confirm).toBe(true);
+  expect(requests.filter((item) => item.path.endsWith("/orders/submit"))).toHaveLength(1);
+  expect(requests.find((item) => item.path.endsWith("/orders/submit"))?.body?.confirm_testnet_order).toBe(true);
 });
