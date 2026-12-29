@@ -276,7 +276,7 @@ export function ExecutionWorkspace() {
     setConnectionId(
       activeConnectionId && rows.some((item) => item.id === activeConnectionId)
         ? activeConnectionId
-        : eligibleChoice(rows, connectionId)?.id ?? eligibleChoice(rows, "")?.id ?? ""
+        : eligibleChoice(rows, "")?.id ?? ""
     );
   }, [apiFetch]);
 
