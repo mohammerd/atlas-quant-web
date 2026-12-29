@@ -4,6 +4,7 @@ import { AppShell } from "@/components/app-shell";
 import { ThemeProvider } from "@/components/theme-provider";
 import "./globals.css";
 import "./design-system.css";
+import "./auth.css";
 
 export const metadata: Metadata = {
   title: {
