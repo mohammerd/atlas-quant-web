@@ -504,6 +504,7 @@ export function MarketTerminal() {
         }
         const snapshotBody = await snapshot.json() as {
           event?: { received_at_ms?: number };
+          last_event_id?: string;
         };
         const snapshotReceivedAt = snapshotBody.event?.received_at_ms;
         lastEventAt = Number.isFinite(snapshotReceivedAt) ? Number(snapshotReceivedAt) : Date.now();
@@ -511,7 +512,8 @@ export function MarketTerminal() {
         const streamQuery = new URLSearchParams({
           exchange,
           symbols: WATCHLIST.map((asset) => asset.symbol).join(","),
-          event_types: "market_snapshot"
+          event_types: "market_snapshot",
+          ...(snapshotBody.last_event_id ? { after_event_id: snapshotBody.last_event_id } : {})
         });
         source = new EventSource(`/api/v1/markets/shared/stream?${streamQuery.toString()}`);
         setSharedFeedStatus("connecting");
