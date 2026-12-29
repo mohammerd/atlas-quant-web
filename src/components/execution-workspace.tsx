@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   Activity,
   AlertTriangle,
-  ArrowDownRight,
   ArrowUpRight,
   CheckCircle2,
   CircleHelp,
@@ -273,8 +272,11 @@ export function ExecutionWorkspace() {
     setReadiness(ready);
     setHalted(status.halted);
     setOrders(orderRows.orders);
-    setConnectionId((previous) =>
-      eligibleChoice(rows, previous)?.id ?? eligibleChoice(rows, "")?.id ?? ""
+    const activeConnectionId = sessions.sessions.find((item) => item.status === "active")?.connection_id;
+    setConnectionId(
+      activeConnectionId && rows.some((item) => item.id === activeConnectionId)
+        ? activeConnectionId
+        : eligibleChoice(rows, connectionId)?.id ?? eligibleChoice(rows, "")?.id ?? ""
     );
   }, [apiFetch]);
 
@@ -305,7 +307,12 @@ export function ExecutionWorkspace() {
           setReadiness(ready);
           setHalted(status.halted);
           setOrders(orderRows.orders);
-          setConnectionId(eligibleChoice(rows, "")?.id ?? "");
+          const activeConnectionId = sessions.sessions.find((item) => item.status === "active")?.connection_id;
+          setConnectionId(
+            activeConnectionId && rows.some((item) => item.id === activeConnectionId)
+              ? activeConnectionId
+              : eligibleChoice(rows, "")?.id ?? ""
+          );
         }
       } catch (error) {
         if (active) setNotice({
@@ -515,7 +522,6 @@ export function ExecutionWorkspace() {
     }
   }
 
-  const chosenConnection = connections.find((item) => item.id === connectionId) ?? null;
   const sessionReadiness = readiness?.sessions.find((item) => item.session.id === activeSession?.id) ?? null;
   const busyNow = busy !== null;
 
