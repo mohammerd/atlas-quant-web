@@ -39,6 +39,6 @@
     "tailwindcss": "4.3.5",
     "typescript": "5.9.3",
     "@playwright/test": "1.66.1",
-    "@astryxdesign/cli": "0.7.37"
+    "@astryxdesign/cli": "0.7.36"
   }
 }
