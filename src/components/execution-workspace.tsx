@@ -148,38 +148,55 @@ export function ExecutionWorkspace() {
     return await response.json() as T;
   }, [getToken]);
 
-  const load = useCallback(async (showSpinner = true) => {
-    if (showSpinner) setLoading(true);
+  const fetchWorkspaceData = useCallback(async () => {
+    const profile = await apiFetch<{ workspaces: Workspace[] }>("/api/v1/me");
+    const selectedWorkspace = profile.workspaces[0] ?? null;
+    if (!selectedWorkspace) {
+      return {
+        workspace: null as Workspace | null,
+        connections: [] as ExchangeConnection[],
+        readiness: null as ReadinessResponse | null
+      };
+    }
+    const [exchangeRows, status] = await Promise.all([
+      apiFetch<ExchangeConnection[]>(
+        `/api/v1/workspaces/${selectedWorkspace.id}/exchange-connections`
+      ),
+      apiFetch<ReadinessResponse>(
+        `/api/v1/workspaces/${selectedWorkspace.id}/execution/readiness`
+      )
+    ]);
+    return { workspace: selectedWorkspace, connections: exchangeRows, readiness: status };
+  }, [apiFetch]);
+
+  const refresh = useCallback(async () => {
+    setLoading(true);
     try {
-      const profile = await apiFetch<{ workspaces: Workspace[] }>("/api/v1/me");
-      const selectedWorkspace = profile.workspaces[0] ?? null;
-      setWorkspace(selectedWorkspace);
-      if (!selectedWorkspace) {
-        setConnections([]);
-        setReadiness(null);
-        return;
-      }
-      const [exchangeRows, status] = await Promise.all([
-        apiFetch<ExchangeConnection[]>(
-          `/api/v1/workspaces/${selectedWorkspace.id}/exchange-connections`
-        ),
-        apiFetch<ReadinessResponse>(
-          `/api/v1/workspaces/${selectedWorkspace.id}/execution/readiness`
-        )
-      ]);
-      setConnections(exchangeRows);
-      setReadiness(status);
-      const preferred = exchangeRows.find(
-        (item) => item.exchange === "binance_spot"
-          && item.environment === "testnet"
-          && item.status === "connected"
+      const data = await fetchWorkspaceData();
+      setWorkspace(data.workspace);
+      setConnections(data.connections);
+      setReadiness(data.readiness);
+      const preferred = data.connections.find((item) =>
+        item.exchange === "binance_spot"
+        && item.environment === "testnet"
+        && item.status === "connected"
       );
       setSelectedConnection((current) =>
-        exchangeRows.some((item) => item.id === current && item.exchange === "binance_spot"
-          && item.environment === "testnet" && item.status === "connected")
+        data.connections.some((item) =>
+          item.id === current
+          && item.exchange === "binance_spot"
+          && item.environment === "testnet"
+          && item.status === "connected"
+        )
           ? current
           : preferred?.id ?? ""
       );
+      if (!data.workspace) {
+        setNotice({
+          tone: "error",
+          message: "No Atlas workspace is available for this account."
+        });
+      }
     } catch (error) {
       setNotice({
         tone: "error",
@@ -188,12 +205,55 @@ export function ExecutionWorkspace() {
     } finally {
       setLoading(false);
     }
-  }, [apiFetch]);
+  }, [fetchWorkspaceData]);
 
   useEffect(() => {
     if (isPending || !session?.user) return;
-    void load(false);
-  }, [isPending, session?.user, load]);
+    let active = true;
+    const bootstrap = async () => {
+      try {
+        const data = await fetchWorkspaceData();
+        if (!active) return;
+        setWorkspace(data.workspace);
+        setConnections(data.connections);
+        setReadiness(data.readiness);
+        const preferred = data.connections.find((item) =>
+          item.exchange === "binance_spot"
+          && item.environment === "testnet"
+          && item.status === "connected"
+        );
+        setSelectedConnection((current) =>
+          data.connections.some((item) =>
+            item.id === current
+            && item.exchange === "binance_spot"
+            && item.environment === "testnet"
+            && item.status === "connected"
+          )
+            ? current
+            : preferred?.id ?? ""
+        );
+        if (!data.workspace) {
+          setNotice({
+            tone: "error",
+            message: "No Atlas workspace is available for this account."
+          });
+        }
+      } catch (error) {
+        if (active) {
+          setNotice({
+            tone: "error",
+            message: error instanceof Error ? error.message : "Could not load execution readiness."
+          });
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void bootstrap();
+    return () => {
+      active = false;
+    };
+  }, [isPending, session?.user, fetchWorkspaceData]);
 
   const eligibleConnections = useMemo(
     () => connections.filter((item) =>
@@ -230,7 +290,7 @@ export function ExecutionWorkspace() {
         tone: "success",
         message: "The Binance Spot Testnet session was opened. Order submission remains disabled until all risk-history gates pass."
       });
-      await load(false);
+      await refresh();
     } catch (error) {
       setNotice({
         tone: "error",
@@ -472,7 +532,7 @@ export function ExecutionWorkspace() {
 
       <div className="execution-footer-row">
         <span>Last checked: {formatDate(readiness?.checked_at)}</span>
-        <button className="button-secondary" type="button" onClick={() => void load()} disabled={busy !== null || loading}>
+        <button className="button-secondary" type="button" onClick={() => void refresh()} disabled={busy !== null || loading}>
           <RefreshCw size={15} className={loading ? "execution-spin" : ""} /> Refresh readiness
         </button>
       </div>
