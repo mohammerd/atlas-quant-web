@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AuthLayout } from "@/components/auth-layout";
 import { VerifyEmailForm } from "@/components/verify-email-form";
 
 type VerifyEmailPageProps = {
@@ -11,19 +12,24 @@ export default async function VerifyEmailPage({ searchParams }: VerifyEmailPageP
 
   if (!normalizedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
     return (
-      <main className="auth-page">
+      <AuthLayout>
         <section className="auth-card">
-          <h1>Verification link is incomplete</h1>
-          <p>Return to sign up and create your account again.</p>
-          <Link className="auth-inline-link" href="/auth/sign-up">Back to sign up</Link>
+          <div className="auth-card-heading">
+            <span className="auth-eyebrow">EMAIL VERIFICATION</span>
+            <h1>Verification details missing</h1>
+            <p>Return to sign up and create your account again.</p>
+          </div>
+          <p className="auth-switch">
+            <Link className="auth-inline-link" href="/auth/sign-up">Back to sign up</Link>
+          </p>
         </section>
-      </main>
+      </AuthLayout>
     );
   }
 
   return (
-    <main className="auth-page">
+    <AuthLayout>
       <VerifyEmailForm email={normalizedEmail} />
-    </main>
+    </AuthLayout>
   );
 }

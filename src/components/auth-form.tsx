@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ArrowRight, Eye, EyeOff, LoaderCircle } from "lucide-react";
 import { authClient } from "@/lib/auth/client";
 
 type AuthFormProps = {
@@ -14,6 +15,9 @@ export function AuthForm({ mode }: AuthFormProps) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmation, setShowConfirmation] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -21,25 +25,32 @@ export function AuthForm({ mode }: AuthFormProps) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setBusy(true);
     setError("");
 
+    if (isSignUp && password !== confirmation) {
+      setError("The passwords do not match. Check both fields and try again.");
+      return;
+    }
+
+    setBusy(true);
     try {
+      const normalizedEmail = email.trim().toLowerCase();
+
       if (isSignUp) {
         const result = await authClient.signUp.email({
           name: name.trim(),
-          email: email.trim().toLowerCase(),
+          email: normalizedEmail,
           password
         });
         if (result.error) {
           throw new Error(result.error.message || "Account creation failed.");
         }
-        router.push(`/auth/verify-email?email=${encodeURIComponent(email.trim().toLowerCase())}`);
+        router.push(`/auth/verify-email?email=${encodeURIComponent(normalizedEmail)}`);
         return;
       }
 
       const result = await authClient.signIn.email({
-        email: email.trim().toLowerCase(),
+        email: normalizedEmail,
         password
       });
       if (result.error) {
@@ -55,14 +66,14 @@ export function AuthForm({ mode }: AuthFormProps) {
   }
 
   return (
-    <section className="auth-card">
+    <section className="auth-card" aria-labelledby="auth-form-title">
       <div className="auth-card-heading">
-        <span className="auth-eyebrow">ATLAS QUANT · PRIVATE WORKSPACE</span>
-        <h1>{isSignUp ? "Create your account" : "Sign in to Atlas"}</h1>
+        <span className="auth-eyebrow">{isSignUp ? "GET STARTED" : "WELCOME BACK"}</span>
+        <h1 id="auth-form-title">{isSignUp ? "Create your Atlas account" : "Sign in to Atlas"}</h1>
         <p>
           {isSignUp
-            ? "Create your account to access your research workspace. Email verification is required."
-            : "Access your research, datasets and paper portfolio."}
+            ? "Set up your account to access quantitative research, market intelligence and portfolio tools."
+            : "Continue to your research workspace, saved experiments and portfolio tools."}
         </p>
       </div>
 
@@ -76,14 +87,16 @@ export function AuthForm({ mode }: AuthFormProps) {
               required
               value={name}
               onChange={(event) => setName(event.target.value)}
-              placeholder="Your name"
+              placeholder="Your full name"
             />
           </label>
         ) : null}
+
         <label className="auth-field">
           <span>Email address</span>
           <input
             autoComplete="email"
+            autoCapitalize="none"
             inputMode="email"
             type="email"
             required
@@ -92,23 +105,72 @@ export function AuthForm({ mode }: AuthFormProps) {
             placeholder="you@example.com"
           />
         </label>
+
         <label className="auth-field">
           <span>Password</span>
-          <input
-            autoComplete={isSignUp ? "new-password" : "current-password"}
-            minLength={8}
-            required
-            type="password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            placeholder="At least 8 characters"
-          />
+          <span className="auth-password-control">
+            <input
+              autoComplete={isSignUp ? "new-password" : "current-password"}
+              minLength={8}
+              required
+              type={showPassword ? "text" : "password"}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              placeholder={isSignUp ? "Create a password" : "Enter your password"}
+            />
+            <button
+              className="auth-password-toggle"
+              type="button"
+              onClick={() => setShowPassword((visible) => !visible)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-pressed={showPassword}
+            >
+              {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+            </button>
+          </span>
+          {isSignUp ? <small className="auth-field-note">Use at least 8 characters.</small> : null}
         </label>
+
+        {isSignUp ? (
+          <label className="auth-field">
+            <span>Confirm password</span>
+            <span className="auth-password-control">
+              <input
+                autoComplete="new-password"
+                minLength={8}
+                required
+                type={showConfirmation ? "text" : "password"}
+                value={confirmation}
+                onChange={(event) => setConfirmation(event.target.value)}
+                placeholder="Enter your password again"
+              />
+              <button
+                className="auth-password-toggle"
+                type="button"
+                onClick={() => setShowConfirmation((visible) => !visible)}
+                aria-label={showConfirmation ? "Hide confirmation password" : "Show confirmation password"}
+                aria-pressed={showConfirmation}
+              >
+                {showConfirmation ? <EyeOff size={17} /> : <Eye size={17} />}
+              </button>
+            </span>
+          </label>
+        ) : null}
 
         {error ? <p className="auth-error" role="alert">{error}</p> : null}
 
         <button className="auth-submit" disabled={busy} type="submit">
-          {busy ? "Please wait…" : isSignUp ? "Create account" : "Sign in"}
+          {busy ? (
+            <>
+              <LoaderCircle className="auth-loading-icon" size={16} aria-hidden="true" />
+              <span>{isSignUp ? "Creating account…" : "Signing in…"}</span>
+            </>
+          ) : (
+            <>
+              <span>{isSignUp ? "Create account" : "Sign in"}</span>
+              <ArrowRight size={16} aria-hidden="true" />
+            </>
+          )}
         </button>
       </form>
 
@@ -119,8 +181,9 @@ export function AuthForm({ mode }: AuthFormProps) {
         </Link>
       </p>
       <p className="auth-footnote">
-        Your account must use a verified email address. Workspace access is separately
-        checked by Atlas.
+        {isSignUp
+          ? "Email verification is required before your account can access the workspace."
+          : "Workspace membership and role permissions are checked after sign-in."}
       </p>
     </section>
   );

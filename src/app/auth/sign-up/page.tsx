@@ -1,9 +1,10 @@
 import { AuthForm } from "@/components/auth-form";
+import { AuthLayout } from "@/components/auth-layout";
 
 export default function SignUpPage() {
   return (
-    <main className="auth-page">
+    <AuthLayout>
       <AuthForm mode="sign-up" />
-    </main>
+    </AuthLayout>
   );
 }
