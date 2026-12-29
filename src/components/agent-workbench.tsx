@@ -238,7 +238,7 @@ export function AgentWorkbench() {
     return () => window.clearTimeout(timer);
   }, [workspaceId, activeJob]);
 
-  async function submitTask(event: React.FormEvent<HTMLFormElement>) {
+  async function submitTask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!workspaceId || submitting || !task.trim()) return;
 
@@ -390,7 +390,7 @@ export function AgentWorkbench() {
                 variant="primary"
                 size="lg"
                 isLoading={submitting}
-                disabled={!workspaceId || !task.trim() || submitting}
+                isDisabled={!workspaceId || !task.trim() || submitting}
                 endContent={!submitting ? <ArrowUpRight size={16} aria-hidden="true" /> : undefined}
               />
             </div>
@@ -438,8 +438,8 @@ export function AgentWorkbench() {
                     variant="secondary"
                     size="md"
                     isLoading={cancelling}
-                    disabled={cancelling}
-                    startContent={<StopCircle size={15} aria-hidden="true" />}
+                    isDisabled={cancelling}
+                    icon={<StopCircle size={15} aria-hidden="true" />}
                     onClick={cancelActiveJob}
                   />
                 )}
