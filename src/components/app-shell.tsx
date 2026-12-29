@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Activity,
-  ChartNoAxesCombined,
   Database,
   FlaskConical,
   LayoutDashboard,
@@ -18,6 +17,7 @@ import {
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { AtlasAccount } from "@/components/atlas-account";
+import { AtlasMark } from "@/components/atlas-mark";
 
 const navigation = [
   {
@@ -65,7 +65,7 @@ function Sidebar({
       <div className="sidebar-brand-row">
         <Link href="/markets" className="brand" onClick={onNavigate}>
           <span className="brand-mark">
-            <ChartNoAxesCombined size={19} strokeWidth={1.9} aria-hidden="true" />
+            <AtlasMark size={26} />
           </span>
           <span className="brand-lockup">
             <span className="brand-name" id="atlas-sidebar-title">ATLAS</span>
@@ -86,7 +86,7 @@ function Sidebar({
         <span className="workspace-avatar">AQ</span>
         <span className="workspace-switcher-copy">
           <span className="workspace-switcher-name">Atlas Quant</span>
-          <span className="workspace-switcher-meta">Connected workspace</span>
+          <span className="workspace-switcher-meta">Quantitative research</span>
         </span>
       </div>
 
@@ -255,7 +255,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="topbar-right">
             <span className="environment-label" role="status">
               <span className="environment-dot" />
-              Market workspace
+              Public spot data
             </span>
             <ThemeToggle />
           </div>
