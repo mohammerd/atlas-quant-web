@@ -364,7 +364,7 @@ export function ExecutionWorkspace() {
     setNotice(null);
     try {
       await apiFetch(
-        `/api/v1/workspaces/${workspace.id}/exchange-connections/${activeSession.connection_id}/account`,
+        `/api/v1/workspaces/${workspace.id}/execution/sessions/${activeSession.id}/refresh-evidence`,
         { method: "POST" }
       );
       await loadWorkspaceData(workspace.id);
@@ -467,7 +467,12 @@ export function ExecutionWorkspace() {
         `/api/v1/workspaces/${workspace.id}/execution/orders/submit`,
         {
           method: "POST",
-          body: JSON.stringify({ ...previewBody, confirm_testnet_order: true })
+          body: JSON.stringify({
+            ...previewBody,
+            ownership_confirmed: ownershipConfirmed,
+            possession_confirmed: possessionConfirmed,
+            confirm_testnet_order: true
+          })
         }
       );
       setSelectedOrder(result.order.order_id);
