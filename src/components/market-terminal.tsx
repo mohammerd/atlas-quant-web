@@ -344,16 +344,7 @@ function MarketCandleChart({
   }, [sharedCandle, exchange, symbol, interval, onLivePrice]);
 
   useEffect(() => {
-    if (sharedFeedStatus !== "unavailable") {
-      setStreamStatus(
-        sharedFeedStatus === "live"
-          ? "live"
-          : sharedFeedStatus === "reconnecting"
-            ? "reconnecting"
-            : "connecting"
-      );
-      return;
-    }
+    if (sharedFeedStatus !== "unavailable") return;
 
     let active = true;
     let socket: WebSocket | null = null;
@@ -437,6 +428,14 @@ function MarketCandleChart({
     };
   }, [exchange, symbol, interval, onLivePrice, sharedFeedStatus]);
 
+  const displayedStreamStatus = sharedFeedStatus === "unavailable"
+    ? streamStatus
+    : sharedFeedStatus === "live"
+      ? "live"
+      : sharedFeedStatus === "reconnecting"
+        ? "reconnecting"
+        : "connecting";
+
   return (
     <section className="market-chart-panel">
       <div className="market-chart-heading">
@@ -444,9 +443,9 @@ function MarketCandleChart({
           <div className="market-chart-title">{symbol.replace("USDT", "")} / USDT</div>
           <div className="market-chart-subtitle">{exchange === "binance" ? "Binance Spot" : "Bitget Spot"} · {interval} candles · UTC</div>
         </div>
-        <span className={`market-stream-status ${streamStatus}`}>
+        <span className={`market-stream-status ${displayedStreamStatus}`}>
           <span className="market-stream-dot" />
-          {streamStatus === "live" ? "LIVE STREAM" : streamStatus === "connected" ? "CONNECTED · WAITING FOR CANDLE" : streamStatus === "connecting" ? "CONNECTING" : "RECONNECTING"}
+          {displayedStreamStatus === "live" ? "LIVE STREAM" : displayedStreamStatus === "connected" ? "CONNECTED · WAITING FOR CANDLE" : displayedStreamStatus === "connecting" ? "CONNECTING" : "RECONNECTING"}
         </span>
       </div>
       <div className="market-chart-canvas" ref={containerRef} />
@@ -590,7 +589,6 @@ export function MarketTerminal() {
       }
     }
 
-    setSharedFeedStatus("checking");
     void connectSharedFeed();
     return () => {
       active = false;
@@ -770,7 +768,7 @@ export function MarketTerminal() {
 
       <section className="market-bottom-note">
         <strong>Market data connection</strong>
-        <span>Binance and Bitget public prices are shared through Atlas's normalized market feed whenever it is available. Private balances and trading activity remain isolated behind your verified exchange-account connection.</span>
+        <span>Binance and Bitget public prices are shared through Atlas&apos;s normalized market feed whenever it is available. Private balances and trading activity remain isolated behind your verified exchange-account connection.</span>
       </section>
     </div>
   );
