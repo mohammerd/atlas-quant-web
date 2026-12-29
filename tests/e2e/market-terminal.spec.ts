@@ -117,6 +117,7 @@ test("market terminal switches requested assets, exchanges, and candle intervals
   await page.goto("/markets");
 
   await expect(page.getByRole("heading", { name: "Markets", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Connect account/ })).toHaveAttribute("href", "/accounts");
 
   for (const asset of WATCHLIST) {
     await expect(page.getByRole("button", { name: new RegExp(`\\b${asset.base}\\b`) })).toBeVisible();
