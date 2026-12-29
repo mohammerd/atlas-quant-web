@@ -470,6 +470,7 @@ export function MarketTerminal() {
   const [livePrice, setLivePrice] = useState<number | null>(null);
   const [sharedFeedStatus, setSharedFeedStatus] = useState<SharedFeedStatus>("checking");
   const [sharedCandle, setSharedCandle] = useState<SharedMarketEvent | null>(null);
+  const [sharedBtcPrice, setSharedBtcPrice] = useState<number | null>(null);
 
   const activeTicker = useMemo(
     () => tickers.find((ticker) => ticker.symbol === symbol),
@@ -561,6 +562,9 @@ export function MarketTerminal() {
               );
             });
             setUpdatedAt(payload.received_at_ms);
+            if (payload.symbol === "BTCUSDT") {
+              setSharedBtcPrice(lastPrice);
+            }
             if (payload.symbol === symbol) {
               setLivePrice(lastPrice);
               setSharedCandle(payload);
@@ -714,7 +718,13 @@ export function MarketTerminal() {
                     ? tickers.length ? "DIRECT FALLBACK · LAST SNAPSHOT" : "PUBLIC FEED UNAVAILABLE"
                     : updatedAt ? "DIRECT PUBLIC FEED FALLBACK" : "WAITING FOR MARKET DATA"}
           </span>
-          <span>{updatedAt ? `Last update ${new Date(updatedAt).toLocaleTimeString()}` : "Waiting for ticker data"}</span>
+          <span data-testid="market-shared-btc-price">
+            {sharedFeedStatus === "live" && sharedBtcPrice !== null
+              ? `BTCUSDT shared price ${formatPrice(sharedBtcPrice)}`
+              : updatedAt
+                ? `Last update ${new Date(updatedAt).toLocaleTimeString()}`
+                : "Waiting for ticker data"}
+          </span>
         </div>
         {tickerError ? <p className="market-ticker-error">{tickerError}</p> : null}
       </section>
