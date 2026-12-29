@@ -11,6 +11,7 @@ import {
   Link2,
   Menu,
   Wallet,
+  PlayCircle,
   ScrollText,
   ShieldCheck,
   X
@@ -28,7 +29,8 @@ const navigation = [
       { href: "/datasets", label: "Datasets", icon: Database },
       { href: "/experiments", label: "Experiments", icon: FlaskConical },
       { href: "/paper", label: "Paper portfolio", icon: Wallet },
-      { href: "/accounts", label: "Exchange accounts", icon: Link2 }
+      { href: "/accounts", label: "Exchange accounts", icon: Link2 },
+      { href: "/execution", label: "Execution control", icon: PlayCircle }
     ]
   },
   {
