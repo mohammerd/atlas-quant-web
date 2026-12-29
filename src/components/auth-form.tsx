@@ -3,7 +3,8 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Eye, EyeOff, LoaderCircle } from "lucide-react";
+import { ArrowRight, Eye, EyeOff } from "lucide-react";
+import { Button } from "@astryxdesign/core/Button";
 import { authClient } from "@/lib/auth/client";
 
 type AuthFormProps = {
@@ -159,19 +160,15 @@ export function AuthForm({ mode }: AuthFormProps) {
 
         {error ? <p className="auth-error" role="alert">{error}</p> : null}
 
-        <button className="auth-submit" disabled={busy} type="submit">
-          {busy ? (
-            <>
-              <LoaderCircle className="auth-loading-icon" size={16} aria-hidden="true" />
-              <span>{isSignUp ? "Creating account…" : "Signing in…"}</span>
-            </>
-          ) : (
-            <>
-              <span>{isSignUp ? "Create account" : "Sign in"}</span>
-              <ArrowRight size={16} aria-hidden="true" />
-            </>
-          )}
-        </button>
+        <Button
+          type="submit"
+          label={isSignUp ? "Create account" : "Sign in"}
+          variant="primary"
+          size="lg"
+          width="100%"
+          isLoading={busy}
+          endContent={!busy ? <ArrowRight size={16} aria-hidden="true" /> : undefined}
+        />
       </form>
 
       <p className="auth-switch">
