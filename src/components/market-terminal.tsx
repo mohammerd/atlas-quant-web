@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
+import { TestnetOrderTicket } from "@/components/testnet-order-ticket";
 import {
   CandlestickSeries,
   ColorType,
@@ -495,6 +496,8 @@ export function MarketTerminal() {
           onLivePrice={handleLivePrice}
         />
       </section>
+
+      <TestnetOrderTicket instrumentId={`${selectedAsset?.base ?? "BTC"}/USDT`} />
 
       <section className="market-bottom-note">
         <strong>Market data connection</strong>
