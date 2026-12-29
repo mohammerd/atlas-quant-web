@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
 import {
   CandlestickSeries,
   ColorType,
@@ -388,18 +390,23 @@ export function MarketTerminal() {
             <h1>Markets</h1>
             <p>Live cryptocurrency prices and exchange-native candlestick charts.</p>
           </div>
-          <div className="market-provider-switch">
-            <label htmlFor="market-exchange">Market source</label>
-            <select id="market-exchange" value={exchange} onChange={(event) => {
-              setExchange(event.target.value as Exchange);
-              setTickers([]);
-              setUpdatedAt(null);
-              setTickerError("");
-              setLivePrice(null);
-            }}>
-              <option value="binance">Binance Spot</option>
-              <option value="bitget">Bitget Spot</option>
-            </select>
+          <div className="market-terminal-actions">
+            <div className="market-provider-switch">
+              <label htmlFor="market-exchange">Market source</label>
+              <select id="market-exchange" value={exchange} onChange={(event) => {
+                setExchange(event.target.value as Exchange);
+                setTickers([]);
+                setUpdatedAt(null);
+                setTickerError("");
+                setLivePrice(null);
+              }}>
+                <option value="binance">Binance Spot</option>
+                <option value="bitget">Bitget Spot</option>
+              </select>
+            </div>
+            <Link href="/accounts" className="market-connect-link">
+              Connect account <ArrowUpRight size={14} aria-hidden="true" />
+            </Link>
           </div>
         </div>
         <div className="market-ticker-strip">
