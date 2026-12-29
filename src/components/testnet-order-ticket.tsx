@@ -241,7 +241,6 @@ export function TestnetOrderTicket({ instrumentId }: { instrumentId: string }) {
     if (!workspace || !connectionId) return;
     setBusy("preview");
     setNotice(null);
-    setLatestOrder(null);
     const nextIntentId = crypto.randomUUID();
     const body = {
       intent_id: nextIntentId,
@@ -260,6 +259,7 @@ export function TestnetOrderTicket({ instrumentId }: { instrumentId: string }) {
         { method: "POST", body: JSON.stringify(body) }
       );
       setIntentId(nextIntentId);
+      setLatestOrder(null);
       setPreview(result);
       setNotice({
         kind: result.allowed ? "info" : "error",
@@ -555,6 +555,28 @@ export function TestnetOrderTicket({ instrumentId }: { instrumentId: string }) {
                 <span>{order.request.side.toUpperCase()} {order.request.instrument_id}</span>
                 <strong>{titleCase(order.state)}</strong>
                 <small>{new Date(order.created_at).toLocaleString()}</small>
+                {["unknown", "submitted", "partially_filled"].includes(order.state) ? (
+                  <div className="testnet-ticket-order-row-actions">
+                    <button
+                      className="testnet-ticket-secondary"
+                      type="button"
+                      onClick={() => void handleOrderAction(order.order_id, "reconcile")}
+                      disabled={busy !== null}
+                    >
+                      Reconcile
+                    </button>
+                    {["submitted", "partially_filled"].includes(order.state) ? (
+                      <button
+                        className="testnet-ticket-danger"
+                        type="button"
+                        onClick={() => void handleOrderAction(order.order_id, "cancel")}
+                        disabled={busy !== null}
+                      >
+                        Cancel
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
               </div>
             ))}
           </div>
