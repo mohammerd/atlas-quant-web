@@ -892,7 +892,7 @@ export function ExchangeAccounts() {
                             <span>I will use this dedicated Testnet account exclusively through Atlas for this session. I will not trade it manually or through another bot.</span>
                           </label>
                           {!connection.permission_summary.key_trade_permission_verified ? (
-                            <p className="exchange-session-warning">Verify the Testnet API key's non-executing order permission before opening a session.</p>
+                            <p className="exchange-session-warning">Verify the Testnet API key&apos;s non-executing order permission before opening a session.</p>
                           ) : null}
                           <button
                             className="exchange-session-start"
