@@ -218,7 +218,9 @@ test("market terminal consumes shared SSE data when the Atlas feed is fresh", as
       onerror: ((event: Event) => void) | null = null;
       private listeners = new Map<string, Array<(event: Event) => void>>();
 
-      constructor(_url: string) {
+      constructor(url: string) {
+        (window as unknown as { __marketFeedCursor?: string }).__marketFeedCursor =
+          new URL(url, window.location.origin).searchParams.get("after_event_id") ?? undefined;
         window.setTimeout(() => {
           this.readyState = MockEventSource.OPEN;
           this.onopen?.(new Event("open"));
