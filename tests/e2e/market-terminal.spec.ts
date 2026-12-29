@@ -278,7 +278,7 @@ test("market terminal consumes shared SSE data when the Atlas feed is fresh", as
   await page.goto("/markets");
 
   await expect(page.getByText("ATLAS SHARED LIVE FEED")).toBeVisible();
-  await expect(page.getByText("$42,000.50").first()).toBeVisible();
+  await expect(page.getByTestId("market-shared-btc-price")).toContainText("BTCUSDT shared price $42,000.50");
   await expect(page.locator(".market-stream-status")).toContainText("LIVE STREAM");
   await expect(page.locator(".market-chart-error")).toHaveCount(0);
 });
