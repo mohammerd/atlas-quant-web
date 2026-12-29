@@ -189,7 +189,7 @@ test.describe("Atlas agent workbench", () => {
     await page.getByLabel("Agent task").fill("Inspect the BTC/USDT dataset and run a bounded baseline.");
     await page.getByRole("button", { name: "Run agent" }).click();
 
-    await expect(page.getByText("queued", { exact: true })).toBeVisible();
+    await expect(page.locator("aside section").filter({ has: page.getByRole("heading", { name: "Execution status" }) }).getByText("queued", { exact: true })).toBeVisible();
     await expect(page.getByText("The dataset is valid and the baseline completed.", { exact: false })).toBeVisible({ timeout: 10_000 });
     await expect(page.getByText("research.backtest.run", { exact: true })).toBeVisible();
     await expect(page.getByText("dataset_checksum", { exact: true })).toBeVisible();
