@@ -95,11 +95,7 @@ function formatMoney(value?: string, currency = "USDT"): string {
   if (!value) return "—";
   const numeric = Number(value);
   if (!Number.isFinite(numeric)) return value;
-  return new Intl.NumberFormat(undefined, {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 2
-  }).format(numeric);
+  return `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(numeric)} ${currency}`;
 }
 
 function errorMessage(body: unknown, fallback: string): string {
@@ -173,14 +169,17 @@ export function ExecutionWorkspace() {
       ]);
       setConnections(exchangeRows);
       setReadiness(status);
-      if (!selectedConnection) {
-        const preferred = exchangeRows.find(
-          (item) => item.exchange === "binance_spot"
-            && item.environment === "testnet"
-            && item.status === "connected"
-        );
-        if (preferred) setSelectedConnection(preferred.id);
-      }
+      const preferred = exchangeRows.find(
+        (item) => item.exchange === "binance_spot"
+          && item.environment === "testnet"
+          && item.status === "connected"
+      );
+      setSelectedConnection((current) =>
+        exchangeRows.some((item) => item.id === current && item.exchange === "binance_spot"
+          && item.environment === "testnet" && item.status === "connected")
+          ? current
+          : preferred?.id ?? ""
+      );
     } catch (error) {
       setNotice({
         tone: "error",
@@ -189,7 +188,7 @@ export function ExecutionWorkspace() {
     } finally {
       if (showSpinner) setLoading(false);
     }
-  }, [apiFetch, selectedConnection]);
+  }, [apiFetch]);
 
   useEffect(() => {
     if (isPending || !session?.user) return;
@@ -264,6 +263,28 @@ export function ExecutionWorkspace() {
     } finally {
       setBusy(null);
     }
+  }
+
+  if (!isPending && !session?.user) {
+    return (
+      <div className="execution-workspace">
+        <PageHeader
+          eyebrow="Workspace / Execution"
+          title="Execution control"
+          description="Sign in to inspect the sandbox session and qualification evidence for your Atlas workspace."
+        />
+        <Panel title="Authentication required" subtitle="Execution readiness is restricted to authenticated workspace administrators.">
+          <div className="execution-no-account">
+            <div className="execution-empty-icon"><ShieldCheck size={18} /></div>
+            <strong>Sign in to continue</strong>
+            <p>Your exchange credentials and session controls remain inside the authenticated Atlas workspace.</p>
+            <Link className="button-primary execution-full-button" href="/auth/sign-in">
+              Sign in to Atlas <ArrowRight size={15} />
+            </Link>
+          </div>
+        </Panel>
+      </div>
+    );
   }
 
   return (
