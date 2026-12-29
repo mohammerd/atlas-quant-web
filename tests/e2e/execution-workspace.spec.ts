@@ -113,7 +113,7 @@ test("execution workspace requires a dedicated session, preview and explicit ord
           checked_at: "2026-12-29T12:05:00Z",
           halted: false,
           execution_ready: false,
-          order_submission_enabled: true,
+          order_submission_enabled: false,
           autonomous_execution_enabled: false,
           supervised_testnet_ordering_available: true,
           sessions: current,
@@ -141,6 +141,21 @@ test("execution workspace requires a dedicated session, preview and explicit ord
         status: 201,
         contentType: "application/json",
         body: JSON.stringify({ session: activeSession })
+      });
+      return;
+    }
+    if (path.endsWith(`/execution/sessions/${sessionId}/refresh-evidence`) && method === "POST") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          snapshot_id: "activity-snapshot-001",
+          snapshot_hash: "b".repeat(64),
+          captured_at: "2026-12-29T12:05:30Z",
+          activity_coverage: { status: "complete", orders_today: 0, daily_loss: "0" },
+          execution_ready: false,
+          order_submission_enabled: false
+        })
       });
       return;
     }
@@ -215,6 +230,8 @@ test("execution workspace requires a dedicated session, preview and explicit ord
   }).check();
   await page.getByRole("button", { name: "Open session" }).click();
   await expect(page.getByText("SESSION ACTIVE")).toBeVisible();
+  await page.getByRole("button", { name: "Refresh BTC/USDT evidence" }).click();
+  await expect(page.getByText(/BTC\/USDT orders, fills and balances reconciled/)).toBeVisible();
 
   await page.getByLabel("Quantity (base)").fill("0.002");
   await page.getByRole("button", { name: "Preview order" }).click();
