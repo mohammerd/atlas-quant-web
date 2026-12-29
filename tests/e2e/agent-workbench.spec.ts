@@ -177,7 +177,7 @@ test.describe("Atlas agent workbench", () => {
     await page.goto("/agents");
 
     await expect(page.getByRole("heading", { name: "Agent workbench" })).toBeVisible();
-    await expect(page.getByText("Atlas Main", { exact: false })).toBeVisible();
+    await expect(page.locator("p").filter({ hasText: "inside Atlas Main" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Assign the right specialist" })).toBeVisible();
     await expect(page.getByRole("button", { name: /Scout/ })).toBeVisible();
     await expect(page.getByRole("button", { name: /Quant/ })).toBeVisible();
