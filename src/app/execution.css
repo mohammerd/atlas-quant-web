@@ -462,6 +462,14 @@
   font-size: 11px;
 }
 
+.execution-readiness-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .execution-readiness-heading > div svg {
   color: #b07b31;
 }
