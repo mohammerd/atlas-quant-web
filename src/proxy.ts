@@ -19,7 +19,13 @@ function authNotConfigured(_request: NextRequest) {
 
 export default auth?.middleware({
   loginUrl: "/auth/sign-in",
-  publicRoutes: ["/auth/sign-in", "/auth/sign-up", "/auth/verify-email"]
+  publicRoutes: [
+    "/auth/sign-in",
+    "/auth/sign-up",
+    "/auth/verify-email",
+    "/auth/forgot-password",
+    "/auth/reset-password"
+  ]
 }) ?? authNotConfigured;
 
 export const config = {
