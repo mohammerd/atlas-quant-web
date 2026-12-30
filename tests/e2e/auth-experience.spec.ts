@@ -67,7 +67,7 @@ test.describe("Atlas authentication experience", () => {
     await newPassword.fill("AtlasStrongPass123");
     await confirmPassword.fill("DifferentPass123");
     await page.getByRole("button", { name: "Reset password" }).click();
-    await expect(page.getByRole("alert")).toContainText("passwords do not match");
+    await expect(page.locator(".auth-error")).toContainText("passwords do not match");
     expect(requestBody).toBeUndefined();
 
     await confirmPassword.fill("AtlasStrongPass123");
