@@ -51,11 +51,14 @@ async function mockAgentApi(
   page: import("@playwright/test").Page,
   handlers: {
     onCreateJob?: () => JobStatus;
+    onListJobs?: () => ReturnType<typeof makeJob>[];
     onReadJob?: () => JobStatus;
     onCancelJob?: () => JobStatus;
+    failFirstReadJob?: boolean;
   } = {}
 ) {
   const requests: Array<{ path: string; method: string; body?: Record<string, unknown> }> = [];
+  let readJobRequests = 0;
 
   await page.route("**/api/auth/**", async (route) => {
     const url = new URL(route.request().url());
@@ -106,7 +109,7 @@ async function mockAgentApi(
       await route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ jobs: [], limit: 30 })
+        body: JSON.stringify({ jobs: handlers.onListJobs?.() ?? [], limit: 30 })
       });
       return;
     }
@@ -152,6 +155,15 @@ async function mockAgentApi(
     }
 
     if (path.endsWith(`/agent-jobs/${jobId}`) && method === "GET") {
+      readJobRequests += 1;
+      if (handlers.failFirstReadJob && readJobRequests === 1) {
+        await route.fulfill({
+          status: 503,
+          contentType: "application/json",
+          body: JSON.stringify({ detail: "Temporary status service failure." })
+        });
+        return;
+      }
       const status = handlers.onReadJob?.() ?? "queued";
       await route.fulfill({
         status: 200,
@@ -205,6 +217,27 @@ test.describe("Atlas agent workbench", () => {
       && request.body?.session_id === sessionId
       && request.body?.task === "Inspect the BTC/USDT dataset and run a bounded baseline."
     )).toBe(true);
+  });
+
+  test("restores a pending run after reload and retries a temporary status failure", async ({ page }) => {
+    const requests = await mockAgentApi(page, {
+      onListJobs: () => [makeJob("queued")],
+      onReadJob: () => "succeeded",
+      failFirstReadJob: true
+    });
+
+    await page.goto("/agents");
+
+    await expect(page.getByText("Waiting for an available worker.", { exact: true })).toBeVisible();
+    await expect(
+      page.getByText("The dataset is valid and the baseline completed.", { exact: false })
+    ).toBeVisible({ timeout: 10_000 });
+
+    const statusReads = requests.filter((request) =>
+      request.path.endsWith(`/agent-jobs/${jobId}`) && request.method === "GET"
+    );
+    expect(statusReads.length).toBeGreaterThanOrEqual(2);
+    await expect(page.getByRole("alert")).toHaveCount(0);
   });
 
   test("explains the Trader's paper-only boundary and supports cancellation", async ({ page }) => {
