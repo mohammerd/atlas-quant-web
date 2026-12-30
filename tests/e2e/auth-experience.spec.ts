@@ -62,13 +62,15 @@ test.describe("Atlas authentication experience", () => {
 
     await expect(page.locator(".auth-visual")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Create a new password" })).toBeVisible();
-    await page.getByLabel("New password").fill("AtlasStrongPass123");
-    await page.getByLabel("Confirm new password").fill("DifferentPass123");
+    const newPassword = page.locator('input[autocomplete="new-password"]').nth(0);
+    const confirmPassword = page.locator('input[autocomplete="new-password"]').nth(1);
+    await newPassword.fill("AtlasStrongPass123");
+    await confirmPassword.fill("DifferentPass123");
     await page.getByRole("button", { name: "Reset password" }).click();
     await expect(page.getByRole("alert")).toContainText("passwords do not match");
     expect(requestBody).toBeUndefined();
 
-    await page.getByLabel("Confirm new password").fill("AtlasStrongPass123");
+    await confirmPassword.fill("AtlasStrongPass123");
     await page.getByRole("button", { name: "Reset password" }).click();
 
     await expect(page.getByRole("heading", { name: "Your password has been reset" })).toBeVisible();
