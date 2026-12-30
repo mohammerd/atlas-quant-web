@@ -192,25 +192,25 @@ export function AgentWorkbench() {
     return response.jobs;
   }, []);
 
-  const refreshWorkspace = useCallback(async () => {
+  const refreshHistory = useCallback(async () => {
+    if (!workspaceId || refreshing) return;
+
     setRefreshing(true);
     setError(null);
     try {
-      const profile = await apiRequest<CurrentUserResponse>("/api/v1/me");
-      const workspace = profile.workspaces[0];
-      if (!workspace) {
-        throw new Error("Your account does not have an Atlas workspace yet.");
-      }
-      setWorkspaceId(workspace.id);
-      setWorkspaceName(workspace.name);
-      await loadJobs(workspace.id);
+      const history = await loadJobs(workspaceId);
+      setActiveJob((current) => {
+        if (current) {
+          return history.find((job) => job.id === current.id) ?? current;
+        }
+        return history.find((job) => isPending(job.status)) ?? history[0] ?? null;
+      });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not load the Atlas workspace.");
+      setError(cause instanceof Error ? cause.message : "Could not refresh job history.");
     } finally {
-      setLoading(false);
       setRefreshing(false);
     }
-  }, [loadJobs]);
+  }, [loadJobs, refreshing, workspaceId]);
 
   useEffect(() => {
     let active = true;
@@ -231,6 +231,9 @@ export function AgentWorkbench() {
         );
         if (!active) return;
         setJobs(history.jobs);
+        setActiveJob(
+          history.jobs.find((job) => isPending(job.status)) ?? history.jobs[0] ?? null,
+        );
       } catch (cause) {
         if (active) {
           setError(cause instanceof Error ? cause.message : "Could not load the Atlas workspace.");
@@ -249,24 +252,39 @@ export function AgentWorkbench() {
   useEffect(() => {
     if (!workspaceId || !activeJob || !isPending(activeJob.status)) return;
 
-    const timer = window.setTimeout(() => {
-      void apiRequest<AgentJob>(
-        `/api/v1/workspaces/${workspaceId}/agent-jobs/${activeJob.id}`,
-      )
-        .then((updated) => {
-          setActiveJob(updated);
-          setJobs((current) => [
-            updated,
-            ...current.filter((item) => item.id !== updated.id),
-          ]);
-        })
-        .catch((cause) => {
-          setError(cause instanceof Error ? cause.message : "Could not refresh agent job.");
-        });
-    }, 1800);
+    let disposed = false;
+    let timer: number | undefined;
 
-    return () => window.clearTimeout(timer);
-  }, [workspaceId, activeJob]);
+    async function pollActiveJob() {
+      try {
+        const updated = await apiRequest<AgentJob>(
+          `/api/v1/workspaces/${workspaceId}/agent-jobs/${activeJob.id}`,
+        );
+        if (disposed) return;
+
+        setActiveJob(updated);
+        setJobs((current) => [
+          updated,
+          ...current.filter((item) => item.id !== updated.id),
+        ]);
+        setError(null);
+      } catch (cause) {
+        if (!disposed) {
+          setError(cause instanceof Error ? cause.message : "Could not refresh agent job.");
+        }
+      } finally {
+        if (!disposed) {
+          timer = window.setTimeout(() => void pollActiveJob(), 1800);
+        }
+      }
+    }
+
+    timer = window.setTimeout(() => void pollActiveJob(), 1800);
+    return () => {
+      disposed = true;
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+  }, [workspaceId, activeJob?.id, activeJob?.status]);
 
   async function submitTask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -514,8 +532,8 @@ export function AgentWorkbench() {
               <button
                 className={styles.iconButton}
                 type="button"
-                onClick={() => workspaceId && void loadJobs(workspaceId).catch((cause) => setError(cause instanceof Error ? cause.message : "Could not refresh history."))}
-                disabled={refreshing}
+                onClick={() => void refreshHistory()}
+                disabled={refreshing || !workspaceId}
                 aria-label="Refresh job history"
                 title="Refresh job history"
               >
