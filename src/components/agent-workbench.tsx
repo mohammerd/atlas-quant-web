@@ -252,13 +252,14 @@ export function AgentWorkbench() {
   useEffect(() => {
     if (!workspaceId || !activeJob || !isPending(activeJob.status)) return;
 
+    const activeJobId = activeJob.id;
     let disposed = false;
     let timer: number | undefined;
 
     async function pollActiveJob() {
       try {
         const updated = await apiRequest<AgentJob>(
-          `/api/v1/workspaces/${workspaceId}/agent-jobs/${activeJob.id}`,
+          `/api/v1/workspaces/${workspaceId}/agent-jobs/${activeJobId}`,
         );
         if (disposed) return;
 
