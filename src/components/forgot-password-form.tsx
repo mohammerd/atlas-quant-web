@@ -36,7 +36,7 @@ export function ForgotPasswordForm() {
         <span className="auth-eyebrow">ACCOUNT RECOVERY</span>
         <h1 id="forgot-password-title">Forgot your password?</h1>
         <p>
-          Enter the email address connected to your Atlas account. We'll send a
+          Enter the email address connected to your Atlas account. We&apos;ll send a
           secure link to choose a new password.
         </p>
       </div>
