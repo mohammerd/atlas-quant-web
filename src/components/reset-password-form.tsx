@@ -65,7 +65,7 @@ export function ResetPasswordForm({ token, invalidLink = false }: ResetPasswordF
         </div>
         <div className="auth-result" role="status">
           <span className="auth-result-icon"><KeyRound size={21} /></span>
-          <h2>You're ready to sign in</h2>
+          <h2>You&apos;re ready to sign in</h2>
           <p>Your new password is active. Use it the next time you access your workspace.</p>
           <Link className="auth-submit auth-result-action" href="/auth/sign-in">
             Continue to sign in
@@ -106,7 +106,7 @@ export function ResetPasswordForm({ token, invalidLink = false }: ResetPasswordF
       <div className="auth-card-heading">
         <span className="auth-eyebrow">SECURE ACCOUNT RECOVERY</span>
         <h1 id="reset-password-title">Create a new password</h1>
-        <p>Choose a strong password you haven't used for your Atlas account before.</p>
+        <p>Choose a strong password you haven&apos;t used for your Atlas account before.</p>
       </div>
 
       <form className="auth-form" onSubmit={submit}>
