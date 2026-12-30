@@ -10,12 +10,78 @@ test.describe("Atlas authentication experience", () => {
     await expect(page.getByLabel("Email address")).toBeVisible();
     await expect(password).toBeVisible();
     await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Forgot password?" })).toHaveAttribute("href", "/auth/forgot-password");
     await expect(page.getByRole("link", { name: "Create an account" })).toHaveAttribute("href", "/auth/sign-up");
 
     await page.getByRole("button", { name: "Show password" }).click();
     await expect(password).toHaveAttribute("type", "text");
     await page.getByRole("button", { name: "Hide password" }).click();
     await expect(password).toHaveAttribute("type", "password");
+  });
+
+  test("forgot password submits a reset request without revealing whether an account exists", async ({ page }) => {
+    let requestBody: Record<string, unknown> | undefined;
+
+    await page.route("**/api/auth/request-password-reset", async (route) => {
+      requestBody = route.request().postDataJSON() as Record<string, unknown>;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ status: true })
+      });
+    });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/auth/forgot-password");
+
+    await expect(page.locator(".auth-visual")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Forgot your password?" })).toBeVisible();
+    await page.getByLabel("Email address").fill("Trader@Example.com");
+    await page.getByRole("button", { name: "Send reset link" }).click();
+
+    await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeVisible();
+    await expect(page.getByText(/If an Atlas account exists for trader@example\.com/)).toBeVisible();
+    expect(requestBody?.email).toBe("trader@example.com");
+    expect(new URL(String(requestBody?.redirectTo)).pathname).toBe("/auth/reset-password");
+    await expect(page.getByRole("link", { name: "Back to sign in" })).toHaveAttribute("href", "/auth/sign-in");
+  });
+
+  test("reset password validates confirmation and submits the one-time token", async ({ page }) => {
+    let requestBody: Record<string, unknown> | undefined;
+
+    await page.route("**/api/auth/reset-password", async (route) => {
+      requestBody = route.request().postDataJSON() as Record<string, unknown>;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ status: true })
+      });
+    });
+
+    await page.goto("/auth/reset-password?token=one-time-reset-token");
+
+    await expect(page.locator(".auth-visual")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Create a new password" })).toBeVisible();
+    await page.getByLabel("New password").fill("AtlasStrongPass123");
+    await page.getByLabel("Confirm new password").fill("DifferentPass123");
+    await page.getByRole("button", { name: "Reset password" }).click();
+    await expect(page.getByRole("alert")).toContainText("passwords do not match");
+    expect(requestBody).toBeUndefined();
+
+    await page.getByLabel("Confirm new password").fill("AtlasStrongPass123");
+    await page.getByRole("button", { name: "Reset password" }).click();
+
+    await expect(page.getByRole("heading", { name: "Your password has been reset" })).toBeVisible();
+    expect(requestBody?.token).toBe("one-time-reset-token");
+    expect(requestBody?.newPassword).toBe("AtlasStrongPass123");
+    await expect(page.getByRole("link", { name: "Continue to sign in" })).toHaveAttribute("href", "/auth/sign-in");
+  });
+
+  test("expired reset links offer a route to request a new link", async ({ page }) => {
+    await page.goto("/auth/reset-password?error=INVALID_TOKEN");
+
+    await expect(page.getByRole("heading", { name: "Reset link unavailable" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Request another reset link" })).toHaveAttribute("href", "/auth/forgot-password");
   });
 
   test("sign-up screen includes password confirmation and remains usable on mobile", async ({ page }) => {
