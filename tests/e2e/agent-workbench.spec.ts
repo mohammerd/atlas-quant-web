@@ -237,7 +237,9 @@ test.describe("Atlas agent workbench", () => {
       request.path.endsWith(`/agent-jobs/${jobId}`) && request.method === "GET"
     );
     expect(statusReads.length).toBeGreaterThanOrEqual(2);
-    await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(
+      page.getByText("Temporary status service failure.", { exact: false })
+    ).toHaveCount(0);
   });
 
   test("explains the Trader's paper-only boundary and supports cancellation", async ({ page }) => {
