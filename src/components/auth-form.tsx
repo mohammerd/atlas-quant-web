@@ -132,6 +132,14 @@ export function AuthForm({ mode }: AuthFormProps) {
           {isSignUp ? <small className="auth-field-note">Use at least 8 characters.</small> : null}
         </label>
 
+        {!isSignUp ? (
+          <div className="auth-forgot-row">
+            <Link className="auth-forgot-link" href="/auth/forgot-password">
+              Forgot password?
+            </Link>
+          </div>
+        ) : null}
+
         {isSignUp ? (
           <label className="auth-field">
             <span>Confirm password</span>

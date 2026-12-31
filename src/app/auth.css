@@ -670,3 +670,74 @@
     transform: none;
   }
 }
+
+.auth-forgot-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: -7px;
+}
+
+.auth-forgot-link {
+  color: #287d5e;
+  font-size: 10px;
+  font-weight: 740;
+  text-decoration: none;
+}
+
+.auth-forgot-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.auth-result {
+  display: grid;
+  gap: 12px;
+  margin-top: 27px;
+  border: 1px solid #dce8df;
+  border-radius: 12px;
+  background: #fff;
+  padding: 20px;
+}
+
+.auth-result-icon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border: 1px solid #d8e9de;
+  border-radius: 11px;
+  background: #f0f7f2;
+  color: #287d5e;
+}
+
+.auth-result h2 {
+  margin: 0;
+  color: #20392d;
+  font-size: 17px;
+  font-weight: 720;
+  letter-spacing: -.025em;
+}
+
+.auth-result p {
+  margin: 0;
+  color: #687a70;
+  font-size: 11px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.auth-result p strong {
+  color: #304b3c;
+  font-weight: 720;
+}
+
+.auth-result .auth-result-note {
+  color: #87968d;
+  font-size: 9px;
+}
+
+.auth-result-action {
+  width: 100%;
+  margin-top: 5px;
+  text-decoration: none;
+}
