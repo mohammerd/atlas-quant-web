@@ -41,10 +41,13 @@ export function ResetPasswordForm({ token, invalidLink = false }: ResetPasswordF
 
     setBusy(true);
     try {
-      await authClient.resetPassword({
+      const result = await authClient.resetPassword({
         newPassword: password,
         token
       });
+      if (result.error) {
+        throw new Error(result.error.message || "Password reset failed.");
+      }
       setComplete(true);
       setPassword("");
       setConfirmation("");
