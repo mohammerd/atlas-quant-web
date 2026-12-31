@@ -107,7 +107,7 @@ test("market terminal switches requested assets, exchanges, and candle intervals
         }, 0);
       }
 
-      send(_data: string) {}
+      send() {}
 
       close() {
         this.readyState = MockWebSocket.CLOSED;
@@ -412,7 +412,7 @@ test("falls back to direct exchange streaming when shared SSE delivery goes stal
       onerror: ((event: Event) => void) | null = null;
       private listeners = new Map<string, Array<(event: Event) => void>>();
 
-      constructor(_url: string) {
+      constructor() {
         window.setTimeout(() => {
           this.readyState = MockEventSource.OPEN;
           this.onopen?.(new Event("open"));
@@ -502,7 +502,7 @@ test("falls back to direct exchange streaming when shared SSE delivery goes stal
         }, 0);
       }
 
-      send(_data: string) {}
+      send() {}
 
       close() {
         this.readyState = MockWebSocket.CLOSED;
