@@ -46,6 +46,41 @@ test.describe("Atlas authentication experience", () => {
     await expect(page.getByRole("link", { name: "Back to sign in" })).toHaveAttribute("href", "/auth/sign-in");
   });
 
+  test("forgot password shows an error when Neon rejects the reset request", async ({ page }) => {
+    await page.route("**/api/auth/request-password-reset", async (route) => {
+      await route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({ message: "SMTP unavailable" })
+      });
+    });
+
+    await page.goto("/auth/forgot-password");
+    await page.getByLabel("Email address").fill("trader@example.com");
+    await page.getByRole("button", { name: "Send reset link" }).click();
+
+    await expect(page.locator(".auth-error")).toContainText("couldn't send a reset link");
+    await expect(page.getByRole("heading", { name: "Check your inbox" })).toHaveCount(0);
+  });
+
+  test("reset password does not report success when Neon rejects the token", async ({ page }) => {
+    await page.route("**/api/auth/reset-password", async (route) => {
+      await route.fulfill({
+        status: 400,
+        contentType: "application/json",
+        body: JSON.stringify({ message: "Invalid or expired token" })
+      });
+    });
+
+    await page.goto("/auth/reset-password?token=expired-token");
+    await page.locator('input[autocomplete="new-password"]').nth(0).fill("AtlasStrongPass123");
+    await page.locator('input[autocomplete="new-password"]').nth(1).fill("AtlasStrongPass123");
+    await page.getByRole("button", { name: "Reset password" }).click();
+
+    await expect(page.locator(".auth-error")).toContainText("couldn't reset your password");
+    await expect(page.getByRole("heading", { name: "Your password has been reset" })).toHaveCount(0);
+  });
+
   test("reset password validates confirmation and submits the one-time token", async ({ page }) => {
     let requestBody: Record<string, unknown> | undefined;
 
