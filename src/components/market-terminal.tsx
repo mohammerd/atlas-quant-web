@@ -705,6 +705,7 @@ export function MarketTerminal() {
         source.onerror = () => {
           if (active) setSharedFeedStatus("reconnecting");
         };
+        if (staleTimer) clearInterval(staleTimer);
         staleTimer = setInterval(() => {
           if (active && lastEventAt > 0 && Date.now() - lastEventAt > 15000) {
             setSharedFeedStatus("unavailable");
@@ -819,7 +820,7 @@ export function MarketTerminal() {
 
     connect();
     staleTimer = window.setInterval(() => {
-      const newest = lastMessageAt || connectedAt;
+      const newest = Math.max(lastMessageAt, connectedAt);
       if (
         active &&
         newest > 0 &&
