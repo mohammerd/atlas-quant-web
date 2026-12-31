@@ -5,6 +5,7 @@ test("execution workspace requires a dedicated session, intent review and explic
   const connectionId = "00000000-0000-4000-8000-000000000002";
   const sessionId = "00000000-0000-4000-8000-000000000003";
   let activeSession: Record<string, unknown> | null = null;
+  let evidenceRefreshed = false;
   let savedOrder: Record<string, unknown> | null = null;
   const requests: Array<{ path: string; method: string; body?: Record<string, unknown> }> = [];
 
@@ -93,16 +94,20 @@ test("execution workspace requires a dedicated session, intent review and explic
       const current = activeSession ? [{
         session: activeSession,
         connection_status: "connected",
-        daily_baseline: { status: "unavailable", reason_code: "utc_daily_baseline_missing" },
+        daily_baseline: { status: "available", utc_date: "2026-12-29" },
         latest_account_snapshot: { status: "fresh", age_seconds: 3, open_order_count: 0 },
-        activity_coverage: { status: "not_established", orders_today: null, daily_loss: null },
+        activity_coverage: evidenceRefreshed
+          ? { status: "complete", orders_today: 0, daily_loss: "0" }
+          : { status: "not_established", orders_today: null, daily_loss: null },
         execution_ready: false,
         order_submission_enabled: false,
         order_submission_route_enabled: true,
         autonomous_execution_enabled: false,
         readiness_blockers: [
-          { code: "utc_daily_baseline_missing", message: "No verified UTC-day opening equity baseline exists for this account today." },
-          { code: "account_wide_activity_coverage_not_established", message: "Complete account-wide order and fill history is not yet persisted and reconciled for this session." },
+          ...(!evidenceRefreshed ? [{
+            code: "account_wide_activity_coverage_not_established",
+            message: "BTC/USDT order and fill history is not yet reconciled for this session."
+          }] : []),
           { code: "autonomous_order_execution_not_enabled", message: "Only supervised per-order human confirmation is enabled." }
         ]
       }] : [];
@@ -141,6 +146,34 @@ test("execution workspace requires a dedicated session, intent review and explic
         status: 201,
         contentType: "application/json",
         body: JSON.stringify({ session: activeSession })
+      });
+      return;
+    }
+    if (path.endsWith(`/execution/sessions/${sessionId}/refresh-evidence`) && method === "POST") {
+      evidenceRefreshed = true;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          snapshot_id: "activity-snapshot-001",
+          snapshot_hash: "b".repeat(64),
+          captured_at: "2026-12-29T12:05:30Z",
+          activity_coverage: {
+            status: "complete",
+            scope: "atlas_allowed_spot_instruments",
+            risk_evidence_available: true,
+            required_symbols: ["BTCUSDT"],
+            missing_symbols: [],
+            incomplete_symbols: [],
+            orders_today: 0,
+            daily_loss: "0",
+            orders_complete: true,
+            fills_complete: true
+          },
+          execution_ready: false,
+          order_submission_enabled: false,
+          readiness_blockers: []
+        })
       });
       return;
     }
@@ -193,6 +226,12 @@ test("execution workspace requires a dedicated session, intent review and explic
   }).check();
   await page.getByRole("button", { name: "Open session" }).click();
   await expect(page.getByText("SESSION ACTIVE")).toBeVisible();
+
+  await page.getByRole("button", { name: "Refresh evidence" }).click();
+  await expect(page.getByText("BTC/USDT activity evidence and signed account balances reconciled; readiness recalculated.")).toBeVisible();
+  await expect(page.getByText("complete", { exact: true })).toBeVisible();
+  expect(requests.filter((item) => item.path.endsWith("/refresh-evidence"))).toHaveLength(1);
+  expect(requests.find((item) => item.path.endsWith("/refresh-evidence"))?.method).toBe("POST");
 
   await page.getByLabel("Quantity (base)").fill("0.002");
   await page.getByRole("button", { name: "Review order intent" }).click();

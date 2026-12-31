@@ -368,7 +368,7 @@ export function ExecutionWorkspace() {
         { method: "POST" }
       );
       await loadWorkspaceData(workspace.id);
-      setNotice({ kind: "success", message: "Fresh signed account evidence captured and readiness recalculated." });
+      setNotice({ kind: "success", message: "BTC/USDT activity evidence and signed account balances reconciled; readiness recalculated." });
     } catch (error) {
       setNotice({ kind: "error", message: error instanceof Error ? error.message : "Could not refresh Testnet account evidence." });
     } finally {
