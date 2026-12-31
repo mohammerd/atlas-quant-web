@@ -178,6 +178,7 @@ export function AgentWorkbench() {
   const [cancelling, setCancelling] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pollError, setPollError] = useState<string | null>(null);
 
   const selectedAgent = useMemo(
     () => AGENTS.find((agent) => agent.role === role) ?? AGENTS[2],
@@ -268,9 +269,10 @@ export function AgentWorkbench() {
           updated,
           ...current.filter((item) => item.id !== updated.id),
         ]);
+        setPollError(null);
       } catch (cause) {
         if (!disposed) {
-          setError(cause instanceof Error ? cause.message : "Could not refresh agent job.");
+          setPollError(cause instanceof Error ? cause.message : "Could not refresh agent job.");
         }
       } finally {
         if (!disposed) {
@@ -377,10 +379,10 @@ export function AgentWorkbench() {
         </div>
       </section>
 
-      {error && (
+      {(error || pollError) && (
         <div className={styles.errorBanner} role="alert">
           <CircleAlert size={17} aria-hidden="true" />
-          <span>{error}</span>
+          <span>{error ?? pollError}</span>
         </div>
       )}
 
