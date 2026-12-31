@@ -438,9 +438,9 @@ function MarketCandleChart({
 
     let active = true;
     let socket: WebSocket | null = null;
-    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
-    let heartbeat: ReturnType<typeof setInterval> | null = null;
-    let staleTimer: ReturnType<typeof setInterval> | null = null;
+    let reconnectTimer: number | null = null;
+    let heartbeat: number | null = null;
+    let staleTimer: number | null = null;
     let lastCandleAt = 0;
 
     const connect = () => {
@@ -593,8 +593,8 @@ export function MarketTerminal() {
   useEffect(() => {
     let active = true;
     let source: EventSource | null = null;
-    let retryTimer: ReturnType<typeof setTimeout> | null = null;
-    let staleTimer: ReturnType<typeof setInterval> | null = null;
+    let retryTimer: number | null = null;
+    let staleTimer: number | null = null;
     let lastEventAt = 0;
     const controller = new AbortController();
 
@@ -739,9 +739,9 @@ export function MarketTerminal() {
 
     let active = true;
     let socket: WebSocket | null = null;
-    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
-    let heartbeat: ReturnType<typeof setInterval> | null = null;
-    let staleTimer: ReturnType<typeof setInterval> | null = null;
+    let reconnectTimer: number | null = null;
+    let heartbeat: number | null = null;
+    let staleTimer: number | null = null;
     let connectedAt = 0;
     let lastMessageAt = 0;
 
