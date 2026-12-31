@@ -18,10 +18,13 @@ export function ForgotPasswordForm() {
     setBusy(true);
 
     try {
-      await authClient.requestPasswordReset({
+      const result = await authClient.requestPasswordReset({
         email: email.trim().toLowerCase(),
         redirectTo: `${window.location.origin}/auth/reset-password`
       });
+      if (result.error) {
+        throw new Error(result.error.message || "Password reset request failed.");
+      }
       setSubmitted(true);
     } catch {
       setError("We couldn't send a reset link right now. Please try again.");
