@@ -172,6 +172,173 @@ test("market terminal switches requested assets, exchanges, and candle intervals
 });
 
 
+test("streams live watchlist prices from Binance and Bitget public WebSockets", async ({ page }) => {
+  await page.route("**/api/v1/markets/shared/snapshot**", async (route) => {
+    await route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: JSON.stringify({ detail: "shared feed not configured" })
+    });
+  });
+
+  await page.route("**/api/v1/markets/tickers**", async (route) => {
+    const url = new URL(route.request().url());
+    const exchange = url.searchParams.get("exchange") ?? "binance";
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        exchange,
+        source: `${exchange}_spot_public_api`,
+        retrieved_at: Date.now(),
+        tickers: WATCHLIST.map((asset) => ({
+          symbol: asset.symbol,
+          last_price: asset.price,
+          change_24h_percent: 0.5,
+          high_24h: asset.price * 1.05,
+          low_24h: asset.price * 0.95,
+          base_volume_24h: 1000,
+          quote_volume_24h: asset.price * 1000
+        }))
+      })
+    });
+  });
+
+  await page.route("**/api/v1/markets/candles**", async (route) => {
+    const url = new URL(route.request().url());
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        exchange: url.searchParams.get("exchange"),
+        symbol: url.searchParams.get("symbol"),
+        interval: url.searchParams.get("interval"),
+        candles: [
+          { time: 1767571200, open: 100, high: 104, low: 98, close: 102, base_volume: 12, quote_volume: 1224, closed: true },
+          { time: 1767571260, open: 102, high: 106, low: 101, close: 105, base_volume: 15, quote_volume: 1575, closed: true }
+        ]
+      })
+    });
+  });
+
+  await page.addInitScript(() => {
+    type MockWindow = Window & {
+      __binanceTickerStreams?: string[];
+      __bitgetTickerSubscriptions?: string[];
+    };
+
+    class MockWebSocket {
+      static readonly CONNECTING = 0;
+      static readonly OPEN = 1;
+      static readonly CLOSING = 2;
+      static readonly CLOSED = 3;
+
+      readyState = MockWebSocket.CONNECTING;
+      onopen: ((event: Event) => void) | null = null;
+      onmessage: ((event: MessageEvent) => void) | null = null;
+      onerror: ((event: Event) => void) | null = null;
+      onclose: ((event: CloseEvent) => void) | null = null;
+      private readonly url: URL;
+
+      constructor(url: string) {
+        this.url = new URL(url);
+        if (this.url.pathname === "/stream") {
+          (window as MockWindow).__binanceTickerStreams = this.url.searchParams.get("streams")?.split("/") ?? [];
+        }
+        window.setTimeout(() => {
+          this.readyState = MockWebSocket.OPEN;
+          this.onopen?.(new Event("open"));
+          if (this.url.pathname === "/stream") {
+            window.setTimeout(() => {
+              this.onmessage?.(new MessageEvent("message", {
+                data: JSON.stringify({
+                  stream: "btcusdt@ticker",
+                  data: {
+                    e: "24hrTicker",
+                    s: "BTCUSDT",
+                    c: "95000.00",
+                    P: "2.50",
+                    h: "96000.00",
+                    l: "92000.00",
+                    v: "120.5",
+                    q: "11400000.00"
+                  }
+                })
+              }));
+            }, 0);
+          }
+        }, 0);
+      }
+
+      send(data: string) {
+        if (data === "ping") return;
+        try {
+          const request = JSON.parse(data) as {
+            args?: Array<{ channel?: string; instId?: string }>;
+          };
+          const tickerArgs = (request.args ?? []).filter((arg) => arg.channel === "ticker");
+          if (!tickerArgs.length) return;
+          (window as MockWindow).__bitgetTickerSubscriptions = tickerArgs.map((arg) => arg.instId ?? "");
+          for (const argument of tickerArgs) {
+            const symbol = argument.instId ?? "";
+            const lastPrice = symbol === "ETHUSDT" ? "3600.25" : "100.00";
+            window.setTimeout(() => {
+              this.onmessage?.(new MessageEvent("message", {
+                data: JSON.stringify({
+                  action: "snapshot",
+                  arg: { instType: "SPOT", channel: "ticker", instId: symbol },
+                  data: [{
+                    instId: symbol,
+                    lastPr: lastPrice,
+                    change24h: "0.02",
+                    high24h: "3700.00",
+                    low24h: "3500.00",
+                    baseVolume: "250.5",
+                    quoteVolume: "900900.00"
+                  }]
+                })
+              }));
+            }, 0);
+          }
+        } catch {
+          // The mock ignores non-JSON control frames.
+        }
+      }
+
+      close() {
+        this.readyState = MockWebSocket.CLOSED;
+        this.onclose?.(new CloseEvent("close"));
+      }
+    }
+
+    Object.defineProperty(window, "WebSocket", {
+      configurable: true,
+      value: MockWebSocket
+    });
+  });
+
+  await page.goto("/markets");
+
+  await expect(page.getByText("BINANCE PUBLIC LIVE WEBSOCKET")).toBeVisible();
+  await expect(page.getByTestId("market-ticker-price-BTCUSDT")).toHaveText("$95,000.00");
+  const binanceStreams = await page.evaluate(() =>
+    (window as Window & { __binanceTickerStreams?: string[] }).__binanceTickerStreams ?? []
+  );
+  expect(binanceStreams).toHaveLength(WATCHLIST.length);
+  expect(binanceStreams).toContain("btcusdt@ticker");
+  expect(binanceStreams).toContain("dogeusdt@ticker");
+
+  await page.getByLabel("Market source").selectOption("bitget");
+  await expect(page.getByText("BITGET PUBLIC LIVE WEBSOCKET")).toBeVisible();
+  await expect(page.getByTestId("market-ticker-price-ETHUSDT")).toHaveText("$3,600.25");
+  const bitgetSubscriptions = await page.evaluate(() =>
+    (window as Window & { __bitgetTickerSubscriptions?: string[] }).__bitgetTickerSubscriptions ?? []
+  );
+  expect(bitgetSubscriptions).toHaveLength(WATCHLIST.length);
+  expect(bitgetSubscriptions).toContain("BTCUSDT");
+  expect(bitgetSubscriptions).toContain("DOGEUSDT");
+});
+
 test("market terminal consumes shared SSE data when the Atlas feed is fresh", async ({ page }) => {
   await page.route("**/api/v1/markets/shared/snapshot**", async (route) => {
     await route.fulfill({
