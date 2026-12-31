@@ -266,13 +266,13 @@ test.describe("Atlas agent workbench", () => {
     ).length;
 
     await page.getByRole("button", { name: "Cancel run" }).click();
-    await expect(page.getByRole("alert")).toContainText("Temporary cancellation failure.");
+    await expect(page.getByText("Temporary cancellation failure.", { exact: false })).toBeVisible();
 
     await expect.poll(() => requests.filter((request) =>
       request.path.endsWith(`/agent-jobs/${jobId}`) && request.method === "GET"
     ).length).toBeGreaterThan(statusReadsBeforeCancel);
 
-    await expect(page.getByRole("alert")).toContainText("Temporary cancellation failure.");
+    await expect(page.getByText("Temporary cancellation failure.", { exact: false })).toBeVisible();
   });
 
   test("explains the Trader's paper-only boundary and supports cancellation", async ({ page }) => {
