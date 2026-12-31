@@ -268,7 +268,6 @@ export function AgentWorkbench() {
           updated,
           ...current.filter((item) => item.id !== updated.id),
         ]);
-        setError(null);
       } catch (cause) {
         if (!disposed) {
           setError(cause instanceof Error ? cause.message : "Could not refresh agent job.");
