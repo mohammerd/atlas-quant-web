@@ -883,46 +883,6 @@ export function MarketTerminal() {
     };
   }, [exchange, sharedFeedStatus, directTickerStatus]);
 
-  useEffect(() => {
-    let active = true;
-    const controller = new AbortController();
-
-    async function loadTickers() {
-      try {
-        const query = new URLSearchParams({
-          exchange,
-          symbols: WATCHLIST.map((item) => item.symbol).join(",")
-        });
-        const response = await fetch(`/api/v1/markets/tickers?${query.toString()}`, {
-          cache: "no-store",
-          signal: controller.signal
-        });
-        if (!response.ok) {
-          const body = await response.json().catch(() => null);
-          throw new Error(body?.detail || `Market ticker request failed (${response.status})`);
-        }
-        const result = (await response.json()) as TickersResponse;
-        if (!active) return;
-        setTickers(result.tickers);
-        setUpdatedAt(result.retrieved_at);
-        setTickerError("");
-      } catch (cause) {
-        if (!active || (cause instanceof DOMException && cause.name === "AbortError")) return;
-        setTickerError(cause instanceof Error ? cause.message : "Market ticker request failed.");
-      }
-    }
-
-    void loadTickers();
-    const refresh = sharedFeedStatus === "unavailable"
-      ? setInterval(() => void loadTickers(), 15000)
-      : null;
-    return () => {
-      active = false;
-      controller.abort();
-      if (refresh) clearInterval(refresh);
-    };
-  }, [exchange, sharedFeedStatus]);
-
   const handleLivePrice = useCallback((nextPrice: number) => setLivePrice(nextPrice), []);
   const price = livePrice ?? activeTicker?.last_price ?? null;
   const selectedAsset = WATCHLIST.find((asset) => asset.symbol === symbol);
