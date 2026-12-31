@@ -131,6 +131,96 @@ function mapCandle(row: string[]): CandlestickData<UTCTimestamp> {
   };
 }
 
+type DirectTickerStatus = "idle" | "connecting" | "live" | "reconnecting";
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : null;
+}
+
+function numericValue(value: unknown): number | null {
+  if (typeof value !== "number" && typeof value !== "string") return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function buildTicker(
+  symbolValue: unknown,
+  values: {
+    last: unknown;
+    change: unknown;
+    high: unknown;
+    low: unknown;
+    baseVolume: unknown;
+    quoteVolume: unknown;
+  }
+): Ticker | null {
+  if (typeof symbolValue !== "string") return null;
+  const symbol = symbolValue.trim().toUpperCase();
+  if (!WATCHLIST.some((asset) => asset.symbol === symbol)) return null;
+
+  const last = numericValue(values.last);
+  const change = numericValue(values.change);
+  const high = numericValue(values.high);
+  const low = numericValue(values.low);
+  const baseVolume = numericValue(values.baseVolume);
+  const quoteVolume = numericValue(values.quoteVolume);
+  if (
+    last === null || last <= 0 ||
+    change === null ||
+    high === null || high <= 0 ||
+    low === null || low <= 0 ||
+    baseVolume === null || baseVolume < 0 ||
+    quoteVolume === null || quoteVolume < 0
+  ) {
+    return null;
+  }
+
+  return {
+    symbol,
+    last_price: last,
+    change_24h_percent: change,
+    high_24h: high,
+    low_24h: low,
+    base_volume_24h: baseVolume,
+    quote_volume_24h: quoteVolume
+  };
+}
+
+function mapBinanceTicker(message: unknown): Ticker | null {
+  const envelope = asRecord(message);
+  const payload = asRecord(envelope?.data) ?? envelope;
+  if (!payload || payload.e !== "24hrTicker") return null;
+
+  return buildTicker(payload.s, {
+    last: payload.c,
+    change: payload.P,
+    high: payload.h,
+    low: payload.l,
+    baseVolume: payload.v,
+    quoteVolume: payload.q
+  });
+}
+
+function mapBitgetTicker(message: unknown): Ticker | null {
+  const payload = asRecord(message);
+  if (!payload || (payload.action !== "snapshot" && payload.action !== "update")) return null;
+  const argument = asRecord(payload.arg);
+  const row = Array.isArray(payload.data) ? asRecord(payload.data[0]) : null;
+  if (!argument || argument.channel !== "ticker" || !row) return null;
+
+  const changeRatio = numericValue(row.change24h);
+  return buildTicker(argument.instId ?? row.instId, {
+    last: row.lastPr,
+    change: changeRatio === null ? null : changeRatio * 100,
+    high: row.high24h,
+    low: row.low24h,
+    baseVolume: row.baseVolume,
+    quoteVolume: row.quoteVolume
+  });
+}
+
 function MarketCandleChart({
   exchange,
   symbol,
@@ -348,8 +438,10 @@ function MarketCandleChart({
 
     let active = true;
     let socket: WebSocket | null = null;
-    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
-    let heartbeat: ReturnType<typeof setInterval> | null = null;
+    let reconnectTimer: number | null = null;
+    let heartbeat: number | null = null;
+    let staleTimer: number | null = null;
+    let lastCandleAt = 0;
 
     const connect = () => {
       if (!active) return;
@@ -362,13 +454,14 @@ function MarketCandleChart({
 
       socket.onopen = () => {
         if (!active) return;
+        lastCandleAt = Date.now();
         setStreamStatus("connected");
         if (exchange === "bitget") {
           socket?.send(JSON.stringify({
             op: "subscribe",
             args: [{ instType: "SPOT", channel: bitgetChannel(interval), instId: symbol }]
           }));
-          heartbeat = setInterval(() => {
+          heartbeat = window.setInterval(() => {
             if (socket?.readyState === WebSocket.OPEN) socket.send("ping");
           }, 25000);
         }
@@ -397,6 +490,7 @@ function MarketCandleChart({
           }
 
           if (candle && Number.isFinite(candle.close) && candle.close > 0) {
+            lastCandleAt = Date.now();
             seriesRef.current?.update(candle);
             setStreamStatus("live");
             onLivePrice(candle.close);
@@ -415,15 +509,28 @@ function MarketCandleChart({
         heartbeat = null;
         if (!active) return;
         setStreamStatus("reconnecting");
-        reconnectTimer = setTimeout(connect, 3000);
+        reconnectTimer = window.setTimeout(connect, 3000);
       };
     };
 
     connect();
+    staleTimer = window.setInterval(() => {
+      if (
+        active &&
+        lastCandleAt > 0 &&
+        Date.now() - lastCandleAt > 20_000 &&
+        socket?.readyState === WebSocket.OPEN
+      ) {
+        setStreamStatus("reconnecting");
+        socket.close();
+      }
+    }, 5_000);
+
     return () => {
       active = false;
       if (reconnectTimer) clearTimeout(reconnectTimer);
       if (heartbeat) clearInterval(heartbeat);
+      if (staleTimer) clearInterval(staleTimer);
       socket?.close();
     };
   }, [exchange, symbol, interval, onLivePrice, sharedFeedStatus]);
@@ -469,8 +576,14 @@ export function MarketTerminal() {
   const [updatedAt, setUpdatedAt] = useState<number | null>(null);
   const [livePrice, setLivePrice] = useState<number | null>(null);
   const [sharedFeedStatus, setSharedFeedStatus] = useState<SharedFeedStatus>("checking");
+  const [directTickerStatus, setDirectTickerStatus] = useState<DirectTickerStatus>("idle");
   const [sharedCandle, setSharedCandle] = useState<SharedMarketEvent | null>(null);
   const [sharedBtcPrice, setSharedBtcPrice] = useState<number | null>(null);
+  const selectedSymbolRef = useRef(symbol);
+
+  useEffect(() => {
+    selectedSymbolRef.current = symbol;
+  }, [symbol]);
 
   const activeTicker = useMemo(
     () => tickers.find((ticker) => ticker.symbol === symbol),
@@ -480,10 +593,18 @@ export function MarketTerminal() {
   useEffect(() => {
     let active = true;
     let source: EventSource | null = null;
-    let retryTimer: ReturnType<typeof setTimeout> | null = null;
-    let staleTimer: ReturnType<typeof setInterval> | null = null;
+    let retryTimer: number | null = null;
+    let staleTimer: number | null = null;
     let lastEventAt = 0;
     const controller = new AbortController();
+
+    const scheduleRetry = () => {
+      if (!active || retryTimer) return;
+      retryTimer = window.setTimeout(() => {
+        retryTimer = null;
+        void connectSharedFeed();
+      }, 15000);
+    };
 
     async function connectSharedFeed() {
       try {
@@ -499,7 +620,7 @@ export function MarketTerminal() {
         if (!active) return;
         if (!snapshot.ok) {
           setSharedFeedStatus("unavailable");
-          retryTimer = setTimeout(() => void connectSharedFeed(), 15000);
+          scheduleRetry();
           return;
         }
         const snapshotBody = await snapshot.json() as {
@@ -515,6 +636,7 @@ export function MarketTerminal() {
           event_types: "market_snapshot",
           ...(snapshotBody.last_event_id ? { after_event_id: snapshotBody.last_event_id } : {})
         });
+        source?.close();
         source = new EventSource(`/api/v1/markets/shared/stream?${streamQuery.toString()}`);
         setSharedFeedStatus("connecting");
 
@@ -572,7 +694,7 @@ export function MarketTerminal() {
               setSharedCandle(payload);
             }
           } catch {
-            // Discard malformed or unsupported events; the feed freshness check will surface gaps.
+            // Ignore malformed stream frames; the freshness watchdog handles stalled delivery.
           }
         };
 
@@ -583,15 +705,19 @@ export function MarketTerminal() {
         source.onerror = () => {
           if (active) setSharedFeedStatus("reconnecting");
         };
-        staleTimer = setInterval(() => {
+        if (staleTimer) clearInterval(staleTimer);
+        staleTimer = window.setInterval(() => {
           if (active && lastEventAt > 0 && Date.now() - lastEventAt > 15000) {
-            setSharedFeedStatus("reconnecting");
+            setSharedFeedStatus("unavailable");
+            source?.close();
+            source = null;
+            scheduleRetry();
           }
         }, 5000);
       } catch (cause) {
         if (!active || (cause instanceof DOMException && cause.name === "AbortError")) return;
         setSharedFeedStatus("unavailable");
-        retryTimer = setTimeout(() => void connectSharedFeed(), 15000);
+        scheduleRetry();
       }
     }
 
@@ -599,11 +725,120 @@ export function MarketTerminal() {
     return () => {
       active = false;
       controller.abort();
-      if (source) source.close();
+      source?.close();
       if (retryTimer) clearTimeout(retryTimer);
       if (staleTimer) clearInterval(staleTimer);
     };
   }, [exchange, symbol, interval]);
+
+  useEffect(() => {
+    if (sharedFeedStatus !== "unavailable") {
+      return;
+    }
+
+    let active = true;
+    let socket: WebSocket | null = null;
+    let reconnectTimer: number | null = null;
+    let heartbeat: number | null = null;
+    let staleTimer: number | null = null;
+    let connectedAt = 0;
+    let lastMessageAt = 0;
+
+    const publishTicker = (ticker: Ticker | null) => {
+      if (!ticker) return;
+      lastMessageAt = Date.now();
+      setDirectTickerStatus("live");
+      setTickerError("");
+      setUpdatedAt(lastMessageAt);
+      setTickers((current) => {
+        const existing = current.filter((item) => item.symbol !== ticker.symbol);
+        return [...existing, ticker].sort(
+          (left, right) =>
+            WATCHLIST.findIndex((asset) => asset.symbol === left.symbol) -
+            WATCHLIST.findIndex((asset) => asset.symbol === right.symbol)
+        );
+      });
+      if (ticker.symbol === selectedSymbolRef.current) {
+        setLivePrice(ticker.last_price);
+      }
+    };
+
+    const connect = () => {
+      if (!active) return;
+      setDirectTickerStatus(lastMessageAt > 0 ? "reconnecting" : "connecting");
+      const url = exchange === "binance"
+        ? `wss://stream.binance.com:9443/stream?${new URLSearchParams({
+            streams: WATCHLIST.map((asset) => `${asset.symbol.toLowerCase()}@ticker`).join("/")
+          }).toString()}`
+        : "wss://ws.bitget.com/v2/ws/public";
+
+      const nextSocket = new WebSocket(url);
+      socket = nextSocket;
+      nextSocket.onopen = () => {
+        if (!active) return;
+        connectedAt = Date.now();
+        if (exchange === "bitget") {
+          const subscriptions = WATCHLIST.map((asset) => ({
+            instType: "SPOT",
+            channel: "ticker",
+            instId: asset.symbol
+          }));
+          nextSocket.send(JSON.stringify({ op: "subscribe", args: subscriptions }));
+          heartbeat = window.setInterval(() => {
+            if (nextSocket.readyState === WebSocket.OPEN) nextSocket.send("ping");
+          }, 25000);
+        }
+      };
+      nextSocket.onmessage = (event) => {
+        if (!active || event.data === "pong") return;
+        try {
+          const payload: unknown = JSON.parse(String(event.data));
+          publishTicker(exchange === "binance"
+            ? mapBinanceTicker(payload)
+            : mapBitgetTicker(payload));
+        } catch {
+          // Discard provider acknowledgements and malformed ticker frames.
+        }
+      };
+      nextSocket.onerror = () => {
+        if (active) setDirectTickerStatus("reconnecting");
+      };
+      nextSocket.onclose = () => {
+        if (heartbeat) clearInterval(heartbeat);
+        heartbeat = null;
+        if (!active) return;
+        setDirectTickerStatus("reconnecting");
+        if (!reconnectTimer) {
+          reconnectTimer = window.setTimeout(() => {
+            reconnectTimer = null;
+            connect();
+          }, 3000);
+        }
+      };
+    };
+
+    connect();
+    staleTimer = window.setInterval(() => {
+      const newest = Math.max(lastMessageAt, connectedAt);
+      if (
+        active &&
+        newest > 0 &&
+        Date.now() - newest > 30000 &&
+        socket?.readyState === WebSocket.OPEN
+      ) {
+        setDirectTickerStatus("reconnecting");
+        socket.close();
+      }
+    }, 5000);
+
+    return () => {
+      active = false;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      if (heartbeat) clearInterval(heartbeat);
+      if (staleTimer) clearInterval(staleTimer);
+      socket?.close();
+    };
+  }, [exchange, sharedFeedStatus]);
 
   useEffect(() => {
     let active = true;
@@ -634,8 +869,10 @@ export function MarketTerminal() {
       }
     }
 
-    void loadTickers();
-    const refresh = sharedFeedStatus === "unavailable"
+    if (sharedFeedStatus !== "live" && directTickerStatus !== "live") {
+      void loadTickers();
+    }
+    const refresh = sharedFeedStatus === "unavailable" && directTickerStatus !== "live"
       ? setInterval(() => void loadTickers(), 15000)
       : null;
     return () => {
@@ -643,7 +880,7 @@ export function MarketTerminal() {
       controller.abort();
       if (refresh) clearInterval(refresh);
     };
-  }, [exchange, sharedFeedStatus]);
+  }, [exchange, sharedFeedStatus, directTickerStatus]);
 
   const handleLivePrice = useCallback((nextPrice: number) => setLivePrice(nextPrice), []);
   const price = livePrice ?? activeTicker?.last_price ?? null;
@@ -695,7 +932,7 @@ export function MarketTerminal() {
                   <strong>{asset.base}</strong>
                   <small>{asset.name}</small>
                 </span>
-                <strong className="market-ticker-price">
+                <strong className="market-ticker-price" data-testid={`market-ticker-price-${asset.symbol}`}>
                   {ticker ? `$${formatPrice(ticker.last_price)}` : "—"}
                 </strong>
                 {ticker ? (
@@ -712,13 +949,17 @@ export function MarketTerminal() {
             <span className={`market-feed-live-dot ${sharedFeedStatus === "live" ? "active" : sharedFeedStatus === "reconnecting" || tickerError ? "error" : "pending"}`} />
             {sharedFeedStatus === "live"
               ? "ATLAS SHARED LIVE FEED"
-              : sharedFeedStatus === "connecting" || sharedFeedStatus === "checking"
-                ? "CONNECTING TO SHARED FEED"
-                : sharedFeedStatus === "reconnecting"
-                  ? "SHARED FEED RECONNECTING"
-                  : tickerError
-                    ? tickers.length ? "DIRECT FALLBACK · LAST SNAPSHOT" : "PUBLIC FEED UNAVAILABLE"
-                    : updatedAt ? "DIRECT PUBLIC FEED FALLBACK" : "WAITING FOR MARKET DATA"}
+              : directTickerStatus === "live"
+                ? `${exchange.toUpperCase()} PUBLIC LIVE WEBSOCKET`
+                : sharedFeedStatus === "connecting" || sharedFeedStatus === "checking"
+                  ? "CONNECTING TO SHARED FEED"
+                  : sharedFeedStatus === "reconnecting"
+                    ? "SHARED FEED RECONNECTING"
+                    : directTickerStatus === "reconnecting"
+                      ? "DIRECT EXCHANGE FEED RECONNECTING"
+                      : tickerError
+                        ? tickers.length ? "DIRECT FALLBACK · LAST SNAPSHOT" : "PUBLIC FEED UNAVAILABLE"
+                        : updatedAt ? "DIRECT REST SNAPSHOT · CONNECTING EXCHANGE STREAM" : "WAITING FOR MARKET DATA"}
           </span>
           <span data-testid="market-shared-btc-price">
             {sharedFeedStatus === "live" && sharedBtcPrice !== null
@@ -780,7 +1021,7 @@ export function MarketTerminal() {
 
       <section className="market-bottom-note">
         <strong>Market data connection</strong>
-        <span>Binance and Bitget public prices are shared through Atlas&apos;s normalized market feed whenever it is available. Private balances and trading activity remain isolated behind your verified exchange-account connection.</span>
+        <span>Atlas prefers its shared market-data stream and falls back to exchange-native public WebSockets for watchlist tickers and live candles. Public prices require no account API key; private balances and trading activity remain isolated behind your verified exchange-account connection.</span>
       </section>
     </div>
   );
