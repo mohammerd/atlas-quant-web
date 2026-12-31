@@ -461,7 +461,7 @@ function MarketCandleChart({
             op: "subscribe",
             args: [{ instType: "SPOT", channel: bitgetChannel(interval), instId: symbol }]
           }));
-          heartbeat = setInterval(() => {
+          heartbeat = window.setInterval(() => {
             if (socket?.readyState === WebSocket.OPEN) socket.send("ping");
           }, 25000);
         }
@@ -509,12 +509,12 @@ function MarketCandleChart({
         heartbeat = null;
         if (!active) return;
         setStreamStatus("reconnecting");
-        reconnectTimer = setTimeout(connect, 3000);
+        reconnectTimer = window.setTimeout(connect, 3000);
       };
     };
 
     connect();
-    staleTimer = setInterval(() => {
+    staleTimer = window.setInterval(() => {
       if (
         active &&
         lastCandleAt > 0 &&
@@ -706,7 +706,7 @@ export function MarketTerminal() {
           if (active) setSharedFeedStatus("reconnecting");
         };
         if (staleTimer) clearInterval(staleTimer);
-        staleTimer = setInterval(() => {
+        staleTimer = window.setInterval(() => {
           if (active && lastEventAt > 0 && Date.now() - lastEventAt > 15000) {
             setSharedFeedStatus("unavailable");
             source?.close();
