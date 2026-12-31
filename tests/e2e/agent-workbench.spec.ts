@@ -54,6 +54,7 @@ async function mockAgentApi(
     onListJobs?: () => ReturnType<typeof makeJob>[];
     onReadJob?: () => JobStatus;
     onCancelJob?: () => JobStatus;
+    failCancelJob?: boolean;
     failFirstReadJob?: boolean;
   } = {}
 ) {
@@ -145,6 +146,14 @@ async function mockAgentApi(
     }
 
     if (path.endsWith(`/agent-jobs/${jobId}/cancel`) && method === "POST") {
+      if (handlers.failCancelJob) {
+        await route.fulfill({
+          status: 503,
+          contentType: "application/json",
+          body: JSON.stringify({ detail: "Temporary cancellation failure." })
+        });
+        return;
+      }
       const status = handlers.onCancelJob?.() ?? "cancelled";
       await route.fulfill({
         status: 200,
@@ -240,6 +249,30 @@ test.describe("Atlas agent workbench", () => {
     await expect(
       page.getByText("Temporary status service failure.", { exact: false })
     ).toHaveCount(0);
+  });
+
+  test("preserves action errors when a later status poll succeeds", async ({ page }) => {
+    const requests = await mockAgentApi(page, {
+      onListJobs: () => [makeJob("queued")],
+      onReadJob: () => "queued",
+      failCancelJob: true
+    });
+
+    await page.goto("/agents");
+    await expect(page.getByText("Waiting for an available worker.", { exact: true })).toBeVisible();
+
+    const statusReadsBeforeCancel = requests.filter((request) =>
+      request.path.endsWith(`/agent-jobs/${jobId}`) && request.method === "GET"
+    ).length;
+
+    await page.getByRole("button", { name: "Cancel run" }).click();
+    await expect(page.getByRole("alert")).toContainText("Temporary cancellation failure.");
+
+    await expect.poll(() => requests.filter((request) =>
+      request.path.endsWith(`/agent-jobs/${jobId}`) && request.method === "GET"
+    ).length).toBeGreaterThan(statusReadsBeforeCancel);
+
+    await expect(page.getByRole("alert")).toContainText("Temporary cancellation failure.");
   });
 
   test("explains the Trader's paper-only boundary and supports cancellation", async ({ page }) => {
