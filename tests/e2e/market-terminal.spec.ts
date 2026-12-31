@@ -18,9 +18,7 @@ test("market terminal switches requested assets, exchanges, and candle intervals
     await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "shared feed not configured" }) });
   });
 
-  let tickerSnapshotRequests = 0;
   await page.route("**/api/v1/markets/tickers**", async (route) => {
-    tickerSnapshotRequests += 1;
     const url = new URL(route.request().url());
     const exchange = url.searchParams.get("exchange") ?? "binance";
     await route.fulfill({
@@ -176,6 +174,7 @@ test("market terminal switches requested assets, exchanges, and candle intervals
 
 test("streams live watchlist prices from Binance and Bitget public WebSockets", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-31T12:00:00.000Z") });
+  let tickerSnapshotRequests = 0;
   await page.route("**/api/v1/markets/shared/snapshot**", async (route) => {
     await route.fulfill({
       status: 503,
@@ -185,6 +184,7 @@ test("streams live watchlist prices from Binance and Bitget public WebSockets", 
   });
 
   await page.route("**/api/v1/markets/tickers**", async (route) => {
+    tickerSnapshotRequests += 1;
     const url = new URL(route.request().url());
     const exchange = url.searchParams.get("exchange") ?? "binance";
     await route.fulfill({
