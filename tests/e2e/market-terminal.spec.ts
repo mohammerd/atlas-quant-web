@@ -339,6 +339,182 @@ test("streams live watchlist prices from Binance and Bitget public WebSockets", 
   expect(bitgetSubscriptions).toContain("DOGEUSDT");
 });
 
+test("falls back to direct exchange streaming when shared SSE delivery goes stale", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-31T12:00:00.000Z") });
+
+  await page.route("**/api/v1/markets/shared/snapshot**", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        fresh: true,
+        age_ms: 10,
+        last_event_id: "12345-0",
+        event: {}
+      })
+    });
+  });
+
+  await page.route("**/api/v1/markets/tickers**", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        tickers: WATCHLIST.map((asset) => ({
+          symbol: asset.symbol,
+          last_price: asset.price,
+          change_24h_percent: 0.5,
+          high_24h: asset.price * 1.05,
+          low_24h: asset.price * 0.95,
+          base_volume_24h: 1000,
+          quote_volume_24h: asset.price * 1000
+        })),
+        retrieved_at: Date.now(),
+        source: "REST backfill"
+      })
+    });
+  });
+
+  await page.route("**/api/v1/markets/candles**", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        candles: [
+          { time: 1767571200, open: 100, high: 104, low: 98, close: 102, base_volume: 12, quote_volume: 1224, closed: true },
+          { time: 1767571260, open: 102, high: 106, low: 101, close: 105, base_volume: 15, quote_volume: 1575, closed: true }
+        ]
+      })
+    });
+  });
+
+  await page.addInitScript(() => {
+    class MockEventSource {
+      static readonly CONNECTING = 0;
+      static readonly OPEN = 1;
+      static readonly CLOSED = 2;
+
+      readyState = MockEventSource.CONNECTING;
+      onopen: ((event: Event) => void) | null = null;
+      onerror: ((event: Event) => void) | null = null;
+      private listeners = new Map<string, Array<(event: Event) => void>>();
+
+      constructor(_url: string) {
+        window.setTimeout(() => {
+          this.readyState = MockEventSource.OPEN;
+          this.onopen?.(new Event("open"));
+          const now = Date.now();
+          const event = new MessageEvent("market_snapshot", {
+            data: JSON.stringify({
+              exchange: "binance",
+              symbol: "BTCUSDT",
+              event_type: "market_snapshot",
+              exchange_time_ms: now,
+              received_at_ms: now,
+              data: {
+                ticker: {
+                  last_price: 94000,
+                  change_24h_percent: 0.5,
+                  high_24h: 95000,
+                  low_24h: 93000,
+                  base_volume_24h: 100,
+                  quote_volume_24h: 9400000
+                },
+                candle_1m: {
+                  start_time_ms: now,
+                  open: 94000,
+                  high: 94020,
+                  low: 93980,
+                  close: 94000,
+                  base_volume: 1,
+                  quote_volume: 94000,
+                  closed: false
+                }
+              }
+            })
+          });
+          for (const listener of this.listeners.get("market_snapshot") ?? []) listener(event);
+        }, 0);
+      }
+
+      addEventListener(type: string, listener: EventListener) {
+        const handlers = this.listeners.get(type) ?? [];
+        handlers.push(listener);
+        this.listeners.set(type, handlers);
+      }
+
+      close() {
+        this.readyState = MockEventSource.CLOSED;
+      }
+    }
+
+    class MockWebSocket {
+      static readonly CONNECTING = 0;
+      static readonly OPEN = 1;
+      static readonly CLOSING = 2;
+      static readonly CLOSED = 3;
+
+      readyState = MockWebSocket.CONNECTING;
+      onopen: ((event: Event) => void) | null = null;
+      onmessage: ((event: MessageEvent) => void) | null = null;
+      onerror: ((event: Event) => void) | null = null;
+      onclose: ((event: CloseEvent) => void) | null = null;
+      private readonly url: URL;
+
+      constructor(url: string) {
+        this.url = new URL(url);
+        window.setTimeout(() => {
+          this.readyState = MockWebSocket.OPEN;
+          this.onopen?.(new Event("open"));
+          if (this.url.pathname === "/stream") {
+            (window as Window & { __directFallbackConnected?: boolean }).__directFallbackConnected = true;
+            window.setTimeout(() => {
+              this.onmessage?.(new MessageEvent("message", {
+                data: JSON.stringify({
+                  stream: "btcusdt@ticker",
+                  data: {
+                    e: "24hrTicker",
+                    s: "BTCUSDT",
+                    c: "95000.00",
+                    P: "2.50",
+                    h: "96000.00",
+                    l: "92000.00",
+                    v: "120.5",
+                    q: "11400000.00"
+                  }
+                })
+              }));
+            }, 0);
+          }
+        }, 0);
+      }
+
+      send(_data: string) {}
+
+      close() {
+        this.readyState = MockWebSocket.CLOSED;
+        this.onclose?.(new CloseEvent("close"));
+      }
+    }
+
+    Object.defineProperty(window, "EventSource", { configurable: true, value: MockEventSource });
+    Object.defineProperty(window, "WebSocket", { configurable: true, value: MockWebSocket });
+  });
+
+  await page.goto("/markets");
+  await page.clock.fastForward(10);
+  await expect(page.getByText("ATLAS SHARED LIVE FEED")).toBeVisible();
+
+  await page.clock.fastForward(20_000);
+  await page.clock.fastForward(10);
+
+  await expect(page.getByText("BINANCE PUBLIC LIVE WEBSOCKET")).toBeVisible();
+  await expect(page.getByTestId("market-ticker-price-BTCUSDT")).toHaveText("$95,000.00");
+  await expect.poll(() =>
+    page.evaluate(() => (window as Window & { __directFallbackConnected?: boolean }).__directFallbackConnected)
+  ).toBe(true);
+});
+
 test("market terminal consumes shared SSE data when the Atlas feed is fresh", async ({ page }) => {
   await page.route("**/api/v1/markets/shared/snapshot**", async (route) => {
     await route.fulfill({
