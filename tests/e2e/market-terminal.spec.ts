@@ -252,14 +252,14 @@ test("streams live watchlist prices from Binance and Bitget public WebSockets", 
           this.readyState = MockWebSocket.OPEN;
           this.onopen?.(new Event("open"));
           if (this.url.pathname === "/stream") {
-            window.setTimeout(() => {
+            const emitTicker = (lastPrice: string) => {
               this.onmessage?.(new MessageEvent("message", {
                 data: JSON.stringify({
                   stream: "btcusdt@ticker",
                   data: {
                     e: "24hrTicker",
                     s: "BTCUSDT",
-                    c: "95000.00",
+                    c: lastPrice,
                     P: "2.50",
                     h: "96000.00",
                     l: "92000.00",
@@ -268,7 +268,9 @@ test("streams live watchlist prices from Binance and Bitget public WebSockets", 
                   }
                 })
               }));
-            }, 0);
+            };
+            window.setTimeout(() => emitTicker("95000.00"), 0);
+            window.setTimeout(() => emitTicker("95010.00"), 1000);
           }
         }, 0);
       }
@@ -325,6 +327,8 @@ test("streams live watchlist prices from Binance and Bitget public WebSockets", 
 
   await expect(page.getByText("BINANCE PUBLIC LIVE WEBSOCKET")).toBeVisible();
   await expect(page.getByTestId("market-ticker-price-BTCUSDT")).toHaveText("$95,000.00");
+  await page.clock.fastForward(1000);
+  await expect(page.getByTestId("market-ticker-price-BTCUSDT")).toHaveText("$95,010.00");
   const binanceStreams = await page.evaluate(() =>
     (window as Window & { __binanceTickerStreams?: string[] }).__binanceTickerStreams ?? []
   );
