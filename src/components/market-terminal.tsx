@@ -733,7 +733,6 @@ export function MarketTerminal() {
 
   useEffect(() => {
     if (sharedFeedStatus !== "unavailable") {
-      setDirectTickerStatus("idle");
       return;
     }
 
