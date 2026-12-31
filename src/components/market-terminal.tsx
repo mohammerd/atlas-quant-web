@@ -934,7 +934,7 @@ export function MarketTerminal() {
                   <small>{asset.name}</small>
                 </span>
                 <strong className="market-ticker-price" data-testid={`market-ticker-price-${asset.symbol}`}>
-                  {ticker ? `${formatPrice(ticker.last_price)}` : "—"}
+                  {ticker ? `$${formatPrice(ticker.last_price)}` : "—"}
                 </strong>
                 {ticker ? (
                   <span className={ticker.change_24h_percent >= 0 ? "market-positive" : "market-negative"}>
