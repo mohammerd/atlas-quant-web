@@ -18,7 +18,9 @@ test("market terminal switches requested assets, exchanges, and candle intervals
     await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "shared feed not configured" }) });
   });
 
+  let tickerSnapshotRequests = 0;
   await page.route("**/api/v1/markets/tickers**", async (route) => {
+    tickerSnapshotRequests += 1;
     const url = new URL(route.request().url());
     const exchange = url.searchParams.get("exchange") ?? "binance";
     await route.fulfill({
@@ -173,6 +175,7 @@ test("market terminal switches requested assets, exchanges, and candle intervals
 
 
 test("streams live watchlist prices from Binance and Bitget public WebSockets", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-31T12:00:00.000Z") });
   await page.route("**/api/v1/markets/shared/snapshot**", async (route) => {
     await route.fulfill({
       status: 503,
@@ -318,6 +321,7 @@ test("streams live watchlist prices from Binance and Bitget public WebSockets", 
   });
 
   await page.goto("/markets");
+  await page.clock.fastForward(20);
 
   await expect(page.getByText("BINANCE PUBLIC LIVE WEBSOCKET")).toBeVisible();
   await expect(page.getByTestId("market-ticker-price-BTCUSDT")).toHaveText("$95,000.00");
@@ -328,7 +332,12 @@ test("streams live watchlist prices from Binance and Bitget public WebSockets", 
   expect(binanceStreams).toContain("btcusdt@ticker");
   expect(binanceStreams).toContain("dogeusdt@ticker");
 
+  const snapshotsAfterLiveStream = tickerSnapshotRequests;
+  await page.clock.fastForward(16_000);
+  expect(tickerSnapshotRequests).toBe(snapshotsAfterLiveStream);
+
   await page.getByLabel("Market source").selectOption("bitget");
+  await page.clock.fastForward(20);
   await expect(page.getByText("BITGET PUBLIC LIVE WEBSOCKET")).toBeVisible();
   await expect(page.getByTestId("market-ticker-price-ETHUSDT")).toHaveText("$3,600.25");
   const bitgetSubscriptions = await page.evaluate(() =>
