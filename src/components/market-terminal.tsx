@@ -602,6 +602,7 @@ export function MarketTerminal() {
     let retryTimer: number | null = null;
     let staleTimer: number | null = null;
     let lastEventAt = 0;
+    let serverClockOffsetMs = 0;
     const controller = new AbortController();
     const resetTimer = window.setTimeout(() => {
       if (!active) return;
@@ -627,7 +628,9 @@ export function MarketTerminal() {
         !Number.isFinite(payload.received_at_ms)
       ) return false;
 
-      const ageMs = Date.now() - payload.received_at_ms;
+      // Snapshot age is computed by the feed service. Correct the client's clock
+      // against that trusted age so browser clock skew does not reject fresh events.
+      const ageMs = Date.now() - payload.received_at_ms - serverClockOffsetMs;
       if (!Number.isFinite(ageMs) || ageMs < -5000 || ageMs > 15000) return false;
 
       const data = payload.data?.ticker;
@@ -697,14 +700,25 @@ export function MarketTerminal() {
           last_event_id?: string;
         };
         const snapshotAge = Number(snapshotBody.age_ms);
+        const snapshotEvent = snapshotBody.event;
         if (
           snapshotBody.fresh !== true ||
           !Number.isFinite(snapshotAge) ||
           snapshotAge < 0 ||
           snapshotAge > 15000 ||
-          !snapshotBody.event ||
-          !applySharedEvent(snapshotBody.event)
+          !snapshotEvent ||
+          !Number.isFinite(snapshotEvent.received_at_ms)
         ) {
+          sharedFeedStatusRef.current = "unavailable";
+          setSharedFeedStatus("unavailable");
+          scheduleRetry();
+          return;
+        }
+
+        // Calibrate the browser-to-service clock offset from the service-computed
+        // snapshot age, then apply the same skew correction to subsequent SSE events.
+        serverClockOffsetMs = Date.now() - snapshotEvent.received_at_ms - snapshotAge;
+        if (!applySharedEvent(snapshotEvent)) {
           sharedFeedStatusRef.current = "unavailable";
           setSharedFeedStatus("unavailable");
           scheduleRetry();
