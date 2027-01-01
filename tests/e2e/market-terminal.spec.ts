@@ -441,7 +441,7 @@ test("falls back to direct exchange streaming when shared SSE delivery goes stal
         window.setTimeout(() => {
           this.readyState = MockEventSource.OPEN;
           this.onopen?.(new Event("open"));
-          const now = Date.now();
+          const now = Date.now() + 60_000;
           const event = new MessageEvent("market_snapshot", {
             data: JSON.stringify({
               exchange: "binance",
@@ -585,8 +585,10 @@ test("falls back to direct exchange streaming when shared SSE delivery goes stal
   await expect(page.locator(".market-stream-status")).toContainText("LIVE STREAM");
 });
 
-test("market terminal consumes shared SSE data when the Atlas feed is fresh", async ({ page }) => {
+test("market terminal accepts fresh shared SSE data when the service clock is ahead", async ({ page }) => {
+  const serverClockOffsetMs = 60_000;
   await page.route("**/api/v1/markets/shared/snapshot**", async (route) => {
+    const serverNow = Date.now() + serverClockOffsetMs;
     await route.fulfill({
       status: 200,
       contentType: "application/json",
@@ -598,8 +600,8 @@ test("market terminal consumes shared SSE data when the Atlas feed is fresh", as
           exchange: "binance",
           symbol: "BTCUSDT",
           event_type: "market_snapshot",
-          exchange_time_ms: Date.now() - 35,
-          received_at_ms: Date.now() - 25,
+          exchange_time_ms: serverNow - 35,
+          received_at_ms: serverNow - 25,
           data: {
             ticker: {
               last_price: 41999.5,
@@ -610,7 +612,7 @@ test("market terminal consumes shared SSE data when the Atlas feed is fresh", as
               quote_volume_24h: 4199950
             },
             candle_1m: {
-              start_time_ms: Date.now() - 60_000,
+              start_time_ms: serverNow - 60_000,
               open: 41990,
               high: 42010,
               low: 41980,
