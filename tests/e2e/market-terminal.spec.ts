@@ -238,25 +238,10 @@ test("streams live watchlist prices from Binance and Bitget public WebSockets", 
 
       readyState = MockWebSocket.CONNECTING;
       onopen: ((event: Event) => void) | null = null;
-      private messageHandler: ((event: MessageEvent) => void) | null = null;
-      private pendingMessage: MessageEvent | null = null;
+      onmessage: ((event: MessageEvent) => void) | null = null;
       onerror: ((event: Event) => void) | null = null;
       onclose: ((event: CloseEvent) => void) | null = null;
       private readonly url: URL;
-
-      set onmessage(handler: ((event: MessageEvent) => void) | null) {
-        this.messageHandler = handler;
-        if (handler && this.pendingMessage && this.readyState === MockWebSocket.OPEN) {
-          const pending = this.pendingMessage;
-          this.pendingMessage = null;
-          handler(pending);
-          (window as Window & { __directChartFallbackMessageDelivered?: boolean }).__directChartFallbackMessageDelivered = true;
-        }
-      }
-
-      get onmessage(): ((event: MessageEvent) => void) | null {
-        return this.messageHandler;
-      }
 
       constructor(url: string) {
         this.url = new URL(url);
@@ -509,10 +494,25 @@ test("falls back to direct exchange streaming when shared SSE delivery goes stal
 
       readyState = MockWebSocket.CONNECTING;
       onopen: ((event: Event) => void) | null = null;
-      onmessage: ((event: MessageEvent) => void) | null = null;
+      private messageHandler: ((event: MessageEvent) => void) | null = null;
+      private pendingMessage: MessageEvent | null = null;
       onerror: ((event: Event) => void) | null = null;
       onclose: ((event: CloseEvent) => void) | null = null;
       private readonly url: URL;
+
+      set onmessage(handler: ((event: MessageEvent) => void) | null) {
+        this.messageHandler = handler;
+        if (handler && this.pendingMessage && this.readyState === MockWebSocket.OPEN) {
+          const pending = this.pendingMessage;
+          this.pendingMessage = null;
+          handler(pending);
+          (window as Window & { __directChartFallbackMessageDelivered?: boolean }).__directChartFallbackMessageDelivered = true;
+        }
+      }
+
+      get onmessage(): ((event: MessageEvent) => void) | null {
+        return this.messageHandler;
+      }
 
       constructor(url: string) {
         this.url = new URL(url);
