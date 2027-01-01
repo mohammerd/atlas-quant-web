@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 const workspaceId = "00000000-0000-4000-8000-000000000101";
 const sessionId = "00000000-0000-4000-8000-000000000102";
 const jobId = "00000000-0000-4000-8000-000000000103";
+const e2eJwt = "eyJhbGciOiJFZERTQSJ9.eyJzdWIiOiJlMmUtdXNlciJ9.ZW5kLXRlc3Qtc2lnbmF0dXJl";
 
 type JobStatus = "queued" | "running" | "succeeded" | "failed" | "cancelled";
 
@@ -67,7 +68,7 @@ async function mockAgentApi(
       await route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ token: "atlas-e2e-token" })
+        body: JSON.stringify({ token: e2eJwt })
       });
       return;
     }
@@ -76,7 +77,7 @@ async function mockAgentApi(
         status: 200,
         contentType: "application/json",
         body: JSON.stringify({
-          session: { id: "e2e-session", token: "atlas-e2e-token", userId: "e2e-user" },
+          session: { id: "e2e-session", token: e2eJwt, userId: "e2e-user" },
           user: { id: "e2e-user", email: "owner@example.test", name: "Atlas Owner" }
         })
       });
