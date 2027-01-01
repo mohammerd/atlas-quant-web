@@ -581,6 +581,7 @@ export function MarketTerminal() {
   const [sharedBtcPrice, setSharedBtcPrice] = useState<number | null>(null);
   const selectedSymbolRef = useRef(symbol);
   const sharedFeedStatusRef = useRef(sharedFeedStatus);
+  const directTickerOverridesRef = useRef(new Map<string, Ticker>());
 
   useEffect(() => {
     selectedSymbolRef.current = symbol;
@@ -604,6 +605,7 @@ export function MarketTerminal() {
     const controller = new AbortController();
     const resetTimer = window.setTimeout(() => {
       if (!active) return;
+      sharedFeedStatusRef.current = "checking";
       setSharedFeedStatus("checking");
       setSharedCandle(null);
       setLivePrice(null);
@@ -664,6 +666,7 @@ export function MarketTerminal() {
       setSharedCandle(payload);
       if (payload.symbol === "BTCUSDT") setSharedBtcPrice(lastPrice);
       lastEventAt = Date.now();
+      sharedFeedStatusRef.current = "live";
       setSharedFeedStatus("live");
       return true;
     };
@@ -681,6 +684,7 @@ export function MarketTerminal() {
         );
         if (!active) return;
         if (!snapshot.ok) {
+          sharedFeedStatusRef.current = "unavailable";
           setSharedFeedStatus("unavailable");
           scheduleRetry();
           return;
@@ -701,6 +705,7 @@ export function MarketTerminal() {
           !snapshotBody.event ||
           !applySharedEvent(snapshotBody.event)
         ) {
+          sharedFeedStatusRef.current = "unavailable";
           setSharedFeedStatus("unavailable");
           scheduleRetry();
           return;
@@ -729,11 +734,15 @@ export function MarketTerminal() {
 
         source.addEventListener("market_snapshot", acceptEvent as EventListener);
         source.onerror = () => {
-          if (active) setSharedFeedStatus("reconnecting");
+          if (active) {
+            sharedFeedStatusRef.current = "reconnecting";
+            setSharedFeedStatus("reconnecting");
+          }
         };
         if (staleTimer) clearInterval(staleTimer);
         staleTimer = window.setInterval(() => {
           if (active && lastEventAt > 0 && Date.now() - lastEventAt > 15000) {
+            sharedFeedStatusRef.current = "unavailable";
             setSharedFeedStatus("unavailable");
             source?.close();
             source = null;
@@ -742,6 +751,7 @@ export function MarketTerminal() {
         }, 5000);
       } catch (cause) {
         if (!active || (cause instanceof DOMException && cause.name === "AbortError")) return;
+        sharedFeedStatusRef.current = "unavailable";
         setSharedFeedStatus("unavailable");
         scheduleRetry();
       }
@@ -769,6 +779,7 @@ export function MarketTerminal() {
 
     const publishTicker = (ticker: Ticker | null) => {
       if (!ticker) return;
+      directTickerOverridesRef.current.set(ticker.symbol, ticker);
       lastMessageAt = Date.now();
       setDirectTickerStatus("live");
       setTickerError("");
@@ -885,8 +896,16 @@ export function MarketTerminal() {
           throw new Error(body?.detail || `Market ticker request failed (${response.status})`);
         }
         const result = (await response.json()) as TickersResponse;
-        if (!active) return;
-        setTickers(result.tickers);
+        if (!active || sharedFeedStatusRef.current === "live") return;
+        const mergedTickers = new Map(result.tickers.map((ticker) => [ticker.symbol, ticker]));
+        for (const [tickerSymbol, ticker] of directTickerOverridesRef.current) {
+          mergedTickers.set(tickerSymbol, ticker);
+        }
+        setTickers([...mergedTickers.values()].sort(
+          (left, right) =>
+            WATCHLIST.findIndex((asset) => asset.symbol === left.symbol) -
+            WATCHLIST.findIndex((asset) => asset.symbol === right.symbol)
+        ));
         setUpdatedAt(result.retrieved_at);
         setTickerError("");
       } catch (cause) {
@@ -925,6 +944,7 @@ export function MarketTerminal() {
             <div className="market-provider-switch">
               <label htmlFor="market-exchange">Market source</label>
               <select id="market-exchange" value={exchange} onChange={(event) => {
+                directTickerOverridesRef.current.clear();
                 setExchange(event.target.value as Exchange);
                 setTickers([]);
                 setUpdatedAt(null);
