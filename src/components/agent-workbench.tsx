@@ -133,9 +133,20 @@ function statusClass(status: JobStatus) {
 
 async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const sessionResult = await authClient.getSession();
-  const token = sessionResult.data?.session?.token;
-  if (!token) {
-    throw new Error("Your Atlas session could not provide an API token. Sign in again.");
+  if (!sessionResult.data?.session) {
+    throw new Error("Your Atlas session has expired. Sign in again.");
+  }
+
+  // Neon Auth 0.9.x exposes the API JWT through token(). Keep this separate
+  // from the Better Auth session object and never log the credential itself.
+  const tokenResult = await authClient.token();
+  const token = tokenResult.data?.token;
+  if (
+    typeof token !== "string" ||
+    token.split(".").length !== 3 ||
+    token.split(".").some((segment) => segment.length === 0)
+  ) {
+    throw new Error("Neon Auth did not return a valid API token. Refresh your session and retry.");
   }
 
   const headers = new Headers(init.headers);
