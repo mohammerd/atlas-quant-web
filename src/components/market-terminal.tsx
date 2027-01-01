@@ -491,9 +491,9 @@ function MarketCandleChart({
 
           if (candle && Number.isFinite(candle.close) && candle.close > 0) {
             lastCandleAt = Date.now();
-            seriesRef.current?.update(candle);
             setStreamStatus("live");
             onLivePrice(candle.close);
+            seriesRef.current?.update(candle);
           }
         } catch {
           // Ignore provider control frames and malformed messages; reconnect handles transport loss.
