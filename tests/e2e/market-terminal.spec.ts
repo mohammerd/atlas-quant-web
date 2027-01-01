@@ -528,26 +528,28 @@ test("falls back to direct exchange streaming when shared SSE delivery goes stal
           } else if (this.url.pathname.startsWith("/ws/")) {
             (window as Window & { __directChartFallbackConnected?: boolean }).__directChartFallbackConnected = true;
             const symbol = this.url.pathname.split("/").pop()?.split("@")[0]?.toUpperCase() ?? "BTCUSDT";
+            const candleMessage = new MessageEvent("message", {
+              data: JSON.stringify({
+                e: "kline",
+                s: symbol,
+                k: {
+                  t: Date.now() - 60_000,
+                  i: "1m",
+                  o: "94000",
+                  h: "95020",
+                  l: "93980",
+                  c: "95000",
+                  v: "1",
+                  q: "95000",
+                  x: false
+                }
+              })
+            });
             window.setTimeout(() => {
-              this.onmessage?.(new MessageEvent("message", {
-                data: JSON.stringify({
-                  e: "kline",
-                  s: symbol,
-                  k: {
-                    t: Date.now() - 60_000,
-                    i: "1m",
-                    o: "94000",
-                    h: "95020",
-                    l: "93980",
-                    c: "95000",
-                    v: "1",
-                    q: "95000",
-                    x: false
-                  }
-                })
-              }));
+              if (!this.onmessage) return;
+              this.onmessage(candleMessage);
               (window as Window & { __directChartFallbackMessageDelivered?: boolean }).__directChartFallbackMessageDelivered = true;
-            }, 1);
+            }, 100);
           }
         }, 0);
       }
@@ -576,7 +578,7 @@ test("falls back to direct exchange streaming when shared SSE delivery goes stal
   await expect.poll(() =>
     page.evaluate(() => (window as Window & { __directChartFallbackConnected?: boolean }).__directChartFallbackConnected)
   ).toBe(true);
-  await page.clock.fastForward(2);
+  await page.clock.fastForward(110);
   await expect.poll(() =>
     page.evaluate(() => (window as Window & { __directChartFallbackMessageDelivered?: boolean }).__directChartFallbackMessageDelivered)
   ).toBe(true);
