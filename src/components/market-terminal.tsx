@@ -491,9 +491,9 @@ function MarketCandleChart({
 
           if (candle && Number.isFinite(candle.close) && candle.close > 0) {
             lastCandleAt = Date.now();
-            seriesRef.current?.update(candle);
             setStreamStatus("live");
             onLivePrice(candle.close);
+            seriesRef.current?.update(candle);
           }
         } catch {
           // Ignore provider control frames and malformed messages; reconnect handles transport loss.
@@ -580,10 +580,16 @@ export function MarketTerminal() {
   const [sharedCandle, setSharedCandle] = useState<SharedMarketEvent | null>(null);
   const [sharedBtcPrice, setSharedBtcPrice] = useState<number | null>(null);
   const selectedSymbolRef = useRef(symbol);
+  const sharedFeedStatusRef = useRef(sharedFeedStatus);
+  const directTickerOverridesRef = useRef(new Map<string, Ticker>());
 
   useEffect(() => {
     selectedSymbolRef.current = symbol;
   }, [symbol]);
+
+  useEffect(() => {
+    sharedFeedStatusRef.current = sharedFeedStatus;
+  }, [sharedFeedStatus]);
 
   const activeTicker = useMemo(
     () => tickers.find((ticker) => ticker.symbol === symbol),
@@ -597,6 +603,13 @@ export function MarketTerminal() {
     let staleTimer: number | null = null;
     let lastEventAt = 0;
     const controller = new AbortController();
+    const resetTimer = window.setTimeout(() => {
+      if (!active) return;
+      sharedFeedStatusRef.current = "checking";
+      setSharedFeedStatus("checking");
+      setSharedCandle(null);
+      setLivePrice(null);
+    }, 0);
 
     const scheduleRetry = () => {
       if (!active || retryTimer) return;
@@ -606,11 +619,63 @@ export function MarketTerminal() {
       }, 15000);
     };
 
+    const applySharedEvent = (payload: SharedMarketEvent): boolean => {
+      if (
+        payload.exchange !== exchange ||
+        payload.symbol !== symbol ||
+        payload.event_type !== "market_snapshot" ||
+        !Number.isFinite(payload.received_at_ms)
+      ) return false;
+
+      const ageMs = Date.now() - payload.received_at_ms;
+      if (!Number.isFinite(ageMs) || ageMs < -5000 || ageMs > 15000) return false;
+
+      const data = payload.data?.ticker;
+      const lastPrice = Number(data?.last_price);
+      const change = Number(data?.change_24h_percent);
+      const high = Number(data?.high_24h);
+      const low = Number(data?.low_24h);
+      const baseVolume = Number(data?.base_volume_24h);
+      const quoteVolume = Number(data?.quote_volume_24h);
+      if (
+        !Number.isFinite(lastPrice) || lastPrice <= 0 ||
+        !Number.isFinite(change) || !Number.isFinite(high) ||
+        !Number.isFinite(low) || !Number.isFinite(baseVolume) ||
+        !Number.isFinite(quoteVolume)
+      ) return false;
+
+      const nextTicker: Ticker = {
+        symbol: payload.symbol,
+        last_price: lastPrice,
+        change_24h_percent: change,
+        high_24h: high,
+        low_24h: low,
+        base_volume_24h: baseVolume,
+        quote_volume_24h: quoteVolume
+      };
+      setTickers((current) => {
+        const existing = current.filter((item) => item.symbol !== payload.symbol);
+        return [...existing, nextTicker].sort(
+          (left, right) =>
+            WATCHLIST.findIndex((asset) => asset.symbol === left.symbol) -
+            WATCHLIST.findIndex((asset) => asset.symbol === right.symbol)
+        );
+      });
+      setUpdatedAt(payload.received_at_ms);
+      setLivePrice(lastPrice);
+      setSharedCandle(payload);
+      if (payload.symbol === "BTCUSDT") setSharedBtcPrice(lastPrice);
+      lastEventAt = Date.now();
+      sharedFeedStatusRef.current = "live";
+      setSharedFeedStatus("live");
+      return true;
+    };
+
     async function connectSharedFeed() {
       try {
         const snapshotQuery = new URLSearchParams({
           exchange,
-          symbol: "BTCUSDT",
+          symbol,
           max_age_seconds: "15"
         });
         const snapshot = await fetch(
@@ -619,95 +684,65 @@ export function MarketTerminal() {
         );
         if (!active) return;
         if (!snapshot.ok) {
+          sharedFeedStatusRef.current = "unavailable";
           setSharedFeedStatus("unavailable");
           scheduleRetry();
           return;
         }
+
         const snapshotBody = await snapshot.json() as {
-          event?: { received_at_ms?: number };
+          fresh?: boolean;
+          age_ms?: number;
+          event?: SharedMarketEvent;
           last_event_id?: string;
         };
-        const snapshotReceivedAt = snapshotBody.event?.received_at_ms;
-        lastEventAt = Number.isFinite(snapshotReceivedAt) ? Number(snapshotReceivedAt) : Date.now();
+        const snapshotAge = Number(snapshotBody.age_ms);
+        if (
+          snapshotBody.fresh !== true ||
+          !Number.isFinite(snapshotAge) ||
+          snapshotAge < 0 ||
+          snapshotAge > 15000 ||
+          !snapshotBody.event ||
+          !applySharedEvent(snapshotBody.event)
+        ) {
+          sharedFeedStatusRef.current = "unavailable";
+          setSharedFeedStatus("unavailable");
+          scheduleRetry();
+          return;
+        }
+        lastEventAt = Date.now() - snapshotAge;
+        setSharedFeedStatus("live");
 
         const streamQuery = new URLSearchParams({
           exchange,
-          symbols: WATCHLIST.map((asset) => asset.symbol).join(","),
+          symbols: symbol,
           event_types: "market_snapshot",
           ...(snapshotBody.last_event_id ? { after_event_id: snapshotBody.last_event_id } : {})
         });
         source?.close();
         source = new EventSource(`/api/v1/markets/shared/stream?${streamQuery.toString()}`);
-        setSharedFeedStatus("connecting");
 
         const acceptEvent = (event: MessageEvent<string>) => {
           if (!active) return;
           try {
             const payload = JSON.parse(event.data) as SharedMarketEvent;
-            if (
-              payload.exchange !== exchange ||
-              !WATCHLIST.some((asset) => asset.symbol === payload.symbol) ||
-              !Number.isFinite(payload.received_at_ms)
-            ) return;
-
-            lastEventAt = Date.now();
-            setSharedFeedStatus("live");
-
-            if (payload.event_type !== "market_snapshot") return;
-            const data = payload.data.ticker;
-            const lastPrice = Number(data.last_price);
-            const change = Number(data.change_24h_percent);
-            const high = Number(data.high_24h);
-            const low = Number(data.low_24h);
-            const baseVolume = Number(data.base_volume_24h);
-            const quoteVolume = Number(data.quote_volume_24h);
-            if (
-              !Number.isFinite(lastPrice) || lastPrice <= 0 ||
-              !Number.isFinite(change) || !Number.isFinite(high) ||
-              !Number.isFinite(low) || !Number.isFinite(baseVolume) ||
-              !Number.isFinite(quoteVolume)
-            ) return;
-
-            const nextTicker: Ticker = {
-              symbol: payload.symbol,
-              last_price: lastPrice,
-              change_24h_percent: change,
-              high_24h: high,
-              low_24h: low,
-              base_volume_24h: baseVolume,
-              quote_volume_24h: quoteVolume
-            };
-            setTickers((current) => {
-              const existing = current.filter((item) => item.symbol !== payload.symbol);
-              return [...existing, nextTicker].sort(
-                (left, right) =>
-                  WATCHLIST.findIndex((asset) => asset.symbol === left.symbol) -
-                  WATCHLIST.findIndex((asset) => asset.symbol === right.symbol)
-              );
-            });
-            setUpdatedAt(payload.received_at_ms);
-            if (payload.symbol === "BTCUSDT") {
-              setSharedBtcPrice(lastPrice);
-            }
-            if (payload.symbol === symbol) {
-              setLivePrice(lastPrice);
-              setSharedCandle(payload);
-            }
+            applySharedEvent(payload);
           } catch {
             // Ignore malformed stream frames; the freshness watchdog handles stalled delivery.
           }
         };
 
         source.addEventListener("market_snapshot", acceptEvent as EventListener);
-        source.onopen = () => {
-          if (active && lastEventAt === 0) setSharedFeedStatus("connecting");
-        };
         source.onerror = () => {
-          if (active) setSharedFeedStatus("reconnecting");
+          if (active) {
+            sharedFeedStatusRef.current = "reconnecting";
+            setSharedFeedStatus("reconnecting");
+          }
         };
         if (staleTimer) clearInterval(staleTimer);
         staleTimer = window.setInterval(() => {
           if (active && lastEventAt > 0 && Date.now() - lastEventAt > 15000) {
+            sharedFeedStatusRef.current = "unavailable";
             setSharedFeedStatus("unavailable");
             source?.close();
             source = null;
@@ -716,6 +751,7 @@ export function MarketTerminal() {
         }, 5000);
       } catch (cause) {
         if (!active || (cause instanceof DOMException && cause.name === "AbortError")) return;
+        sharedFeedStatusRef.current = "unavailable";
         setSharedFeedStatus("unavailable");
         scheduleRetry();
       }
@@ -728,14 +764,11 @@ export function MarketTerminal() {
       source?.close();
       if (retryTimer) clearTimeout(retryTimer);
       if (staleTimer) clearInterval(staleTimer);
+      clearTimeout(resetTimer);
     };
-  }, [exchange, symbol, interval]);
+  }, [exchange, symbol]);
 
   useEffect(() => {
-    if (sharedFeedStatus !== "unavailable") {
-      return;
-    }
-
     let active = true;
     let socket: WebSocket | null = null;
     let reconnectTimer: number | null = null;
@@ -746,6 +779,7 @@ export function MarketTerminal() {
 
     const publishTicker = (ticker: Ticker | null) => {
       if (!ticker) return;
+      directTickerOverridesRef.current.set(ticker.symbol, ticker);
       lastMessageAt = Date.now();
       setDirectTickerStatus("live");
       setTickerError("");
@@ -758,7 +792,10 @@ export function MarketTerminal() {
             WATCHLIST.findIndex((asset) => asset.symbol === right.symbol)
         );
       });
-      if (ticker.symbol === selectedSymbolRef.current) {
+      if (
+        ticker.symbol === selectedSymbolRef.current &&
+        sharedFeedStatusRef.current !== "live"
+      ) {
         setLivePrice(ticker.last_price);
       }
     };
@@ -838,7 +875,7 @@ export function MarketTerminal() {
       if (staleTimer) clearInterval(staleTimer);
       socket?.close();
     };
-  }, [exchange, sharedFeedStatus]);
+  }, [exchange]);
 
   useEffect(() => {
     let active = true;
@@ -859,8 +896,16 @@ export function MarketTerminal() {
           throw new Error(body?.detail || `Market ticker request failed (${response.status})`);
         }
         const result = (await response.json()) as TickersResponse;
-        if (!active) return;
-        setTickers(result.tickers);
+        if (!active || sharedFeedStatusRef.current === "live") return;
+        const mergedTickers = new Map(result.tickers.map((ticker) => [ticker.symbol, ticker]));
+        for (const [tickerSymbol, ticker] of directTickerOverridesRef.current) {
+          mergedTickers.set(tickerSymbol, ticker);
+        }
+        setTickers([...mergedTickers.values()].sort(
+          (left, right) =>
+            WATCHLIST.findIndex((asset) => asset.symbol === left.symbol) -
+            WATCHLIST.findIndex((asset) => asset.symbol === right.symbol)
+        ));
         setUpdatedAt(result.retrieved_at);
         setTickerError("");
       } catch (cause) {
@@ -899,6 +944,7 @@ export function MarketTerminal() {
             <div className="market-provider-switch">
               <label htmlFor="market-exchange">Market source</label>
               <select id="market-exchange" value={exchange} onChange={(event) => {
+                directTickerOverridesRef.current.clear();
                 setExchange(event.target.value as Exchange);
                 setTickers([]);
                 setUpdatedAt(null);
