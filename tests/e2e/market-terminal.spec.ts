@@ -670,7 +670,7 @@ test("market terminal accepts fresh shared SSE data when the service clock is ah
         window.setTimeout(() => {
           this.readyState = MockEventSource.OPEN;
           this.onopen?.(new Event("open"));
-          const now = Date.now();
+          const now = Date.now() + 60_000;
           const emit = (type: string, payload: object) => {
             const message = new MessageEvent(type, { data: JSON.stringify(payload) });
             for (const listener of this.listeners.get(type) ?? []) listener(message);
