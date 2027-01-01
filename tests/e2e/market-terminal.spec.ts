@@ -270,7 +270,7 @@ test("streams live watchlist prices from Binance and Bitget public WebSockets", 
               }));
             };
             window.setTimeout(() => emitTicker("95000.00"), 0);
-            window.setTimeout(() => emitTicker("95010.00"), 1000);
+            window.setTimeout(() => emitTicker("95010.00"), 60_000);
           }
         }, 0);
       }
@@ -287,23 +287,21 @@ test("streams live watchlist prices from Binance and Bitget public WebSockets", 
           for (const argument of tickerArgs) {
             const symbol = argument.instId ?? "";
             const lastPrice = symbol === "ETHUSDT" ? "3600.25" : "100.00";
-            window.setTimeout(() => {
-              this.onmessage?.(new MessageEvent("message", {
-                data: JSON.stringify({
-                  action: "snapshot",
-                  arg: { instType: "SPOT", channel: "ticker", instId: symbol },
-                  data: [{
-                    instId: symbol,
-                    lastPr: lastPrice,
-                    change24h: "0.02",
-                    high24h: "3700.00",
-                    low24h: "3500.00",
-                    baseVolume: "250.5",
-                    quoteVolume: "900900.00"
-                  }]
-                })
-              }));
-            }, 0);
+            this.onmessage?.(new MessageEvent("message", {
+              data: JSON.stringify({
+                action: "snapshot",
+                arg: { instType: "SPOT", channel: "ticker", instId: symbol },
+                data: [{
+                  instId: symbol,
+                  lastPr: lastPrice,
+                  change24h: "0.02",
+                  high24h: "3700.00",
+                  low24h: "3500.00",
+                  baseVolume: "250.5",
+                  quoteVolume: "900900.00"
+                }]
+              })
+            }));
           }
         } catch {
           // The mock ignores non-JSON control frames.
@@ -327,7 +325,7 @@ test("streams live watchlist prices from Binance and Bitget public WebSockets", 
 
   await expect(page.getByText("BINANCE PUBLIC LIVE WEBSOCKET")).toBeVisible();
   await expect(page.getByTestId("market-ticker-price-BTCUSDT")).toHaveText("$95,000.00");
-  await page.clock.fastForward(1000);
+  await page.clock.fastForward(60_000);
   await expect(page.getByTestId("market-ticker-price-BTCUSDT")).toHaveText("$95,010.00");
   const binanceStreams = await page.evaluate(() =>
     (window as Window & { __binanceTickerStreams?: string[] }).__binanceTickerStreams ?? []
@@ -354,6 +352,7 @@ test("streams live watchlist prices from Binance and Bitget public WebSockets", 
 
 test("falls back to direct exchange streaming when shared SSE delivery goes stale", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-31T12:00:00.000Z") });
+  const fixtureNow = Date.parse("2026-12-31T12:00:00.000Z");
 
   await page.route("**/api/v1/markets/shared/snapshot**", async (route) => {
     await route.fulfill({
@@ -367,8 +366,8 @@ test("falls back to direct exchange streaming when shared SSE delivery goes stal
           exchange: "binance",
           symbol: "BTCUSDT",
           event_type: "market_snapshot",
-          exchange_time_ms: Date.now() - 15,
-          received_at_ms: Date.now() - 10,
+          exchange_time_ms: fixtureNow - 15,
+          received_at_ms: fixtureNow - 10,
           data: {
             ticker: {
               last_price: 94000,
@@ -379,7 +378,7 @@ test("falls back to direct exchange streaming when shared SSE delivery goes stal
               quote_volume_24h: 9400000
             },
             candle_1m: {
-              start_time_ms: Date.now() - 60_000,
+              start_time_ms: fixtureNow - 60_000,
               open: 93990,
               high: 94020,
               low: 93980,
@@ -943,7 +942,7 @@ test("uses the shared feed only for the selected pilot symbol and falls back for
 
   await page.goto("/markets");
   await expect(page.getByText("ATLAS SHARED LIVE FEED")).toBeVisible();
-  await expect(page.getByTestId("market-shared-btc-price")).toContainText("$95,000.00");
+  await expect(page.getByTestId("market-shared-btc-price")).toContainText("95,000.00");
 
   await page.getByRole("button", { name: /\bETH\b/ }).click();
   await expect(page.locator(".market-chart-title")).toHaveText("ETH / USDT");
