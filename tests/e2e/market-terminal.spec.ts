@@ -506,7 +506,7 @@ test("falls back to direct exchange streaming when shared SSE delivery goes stal
           this.onopen?.(new Event("open"));
           if (this.url.pathname === "/stream") {
             (window as Window & { __directFallbackConnected?: boolean }).__directFallbackConnected = true;
-            window.setTimeout(() => {
+            const emitTicker = () => {
               this.onmessage?.(new MessageEvent("message", {
                 data: JSON.stringify({
                   stream: "btcusdt@ticker",
@@ -522,7 +522,9 @@ test("falls back to direct exchange streaming when shared SSE delivery goes stal
                   }
                 })
               }));
-            }, 0);
+            };
+            window.setTimeout(emitTicker, 0);
+            window.setTimeout(emitTicker, 20_000);
           } else if (this.url.pathname.startsWith("/ws/")) {
             (window as Window & { __directChartFallbackConnected?: boolean }).__directChartFallbackConnected = true;
             const symbol = this.url.pathname.split("/").pop()?.split("@")[0]?.toUpperCase() ?? "BTCUSDT";
