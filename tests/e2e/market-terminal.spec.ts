@@ -238,10 +238,25 @@ test("streams live watchlist prices from Binance and Bitget public WebSockets", 
 
       readyState = MockWebSocket.CONNECTING;
       onopen: ((event: Event) => void) | null = null;
-      onmessage: ((event: MessageEvent) => void) | null = null;
+      private messageHandler: ((event: MessageEvent) => void) | null = null;
+      private pendingMessage: MessageEvent | null = null;
       onerror: ((event: Event) => void) | null = null;
       onclose: ((event: CloseEvent) => void) | null = null;
       private readonly url: URL;
+
+      set onmessage(handler: ((event: MessageEvent) => void) | null) {
+        this.messageHandler = handler;
+        if (handler && this.pendingMessage && this.readyState === MockWebSocket.OPEN) {
+          const pending = this.pendingMessage;
+          this.pendingMessage = null;
+          handler(pending);
+          (window as Window & { __directChartFallbackMessageDelivered?: boolean }).__directChartFallbackMessageDelivered = true;
+        }
+      }
+
+      get onmessage(): ((event: MessageEvent) => void) | null {
+        return this.messageHandler;
+      }
 
       constructor(url: string) {
         this.url = new URL(url);
@@ -528,7 +543,7 @@ test("falls back to direct exchange streaming when shared SSE delivery goes stal
           } else if (this.url.pathname.startsWith("/ws/")) {
             (window as Window & { __directChartFallbackConnected?: boolean }).__directChartFallbackConnected = true;
             const symbol = this.url.pathname.split("/").pop()?.split("@")[0]?.toUpperCase() ?? "BTCUSDT";
-            this.onmessage?.(new MessageEvent("message", {
+            const candleMessage = new MessageEvent("message", {
               data: JSON.stringify({
                 e: "kline",
                 s: symbol,
@@ -544,7 +559,13 @@ test("falls back to direct exchange streaming when shared SSE delivery goes stal
                   x: false
                 }
               })
-            }));
+            });
+            if (this.onmessage) {
+              this.onmessage(candleMessage);
+              (window as Window & { __directChartFallbackMessageDelivered?: boolean }).__directChartFallbackMessageDelivered = true;
+            } else {
+              this.pendingMessage = candleMessage;
+            }
           }
         }, 0);
       }
@@ -572,6 +593,9 @@ test("falls back to direct exchange streaming when shared SSE delivery goes stal
   await expect(page.getByTestId("market-ticker-price-BTCUSDT")).toHaveText("$95,000.00");
   await expect.poll(() =>
     page.evaluate(() => (window as Window & { __directChartFallbackConnected?: boolean }).__directChartFallbackConnected)
+  ).toBe(true);
+  await expect.poll(() =>
+    page.evaluate(() => (window as Window & { __directChartFallbackMessageDelivered?: boolean }).__directChartFallbackMessageDelivered)
   ).toBe(true);
   await expect(page.locator(".market-stream-status")).toContainText("LIVE STREAM");
 });
