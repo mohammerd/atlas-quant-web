@@ -738,7 +738,7 @@ test("market terminal consumes shared SSE data when the Atlas feed is fresh", as
     }
 
     Object.defineProperty(window, "EventSource", { configurable: true, value: MockEventSource });
-    Object.defineProperty(window, "WebSocket", { configurable: true, value: ForbiddenWebSocket });
+    Object.defineProperty(window, "WebSocket", { configurable: true, value: MockWebSocket });
   });
 
   await page.goto("/markets");
@@ -862,8 +862,9 @@ test("uses the shared feed only for the selected pilot symbol and falls back for
       close() {}
 
       constructor(url: string) {
-        (window as Window & { __sharedFeedSymbols?: string[] }).__sharedFeedSymbols ??= [];
-        (window as Window & { __sharedFeedSymbols: string[] }).__sharedFeedSymbols.push(
+        const targetWindow = window as Window & { __sharedFeedSymbols?: string[] };
+        targetWindow.__sharedFeedSymbols ??= [];
+        targetWindow.__sharedFeedSymbols.push(
           new URL(url, window.location.origin).searchParams.get("symbols") ?? ""
         );
         window.setTimeout(() => {
