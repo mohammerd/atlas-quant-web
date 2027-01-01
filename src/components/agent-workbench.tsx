@@ -132,8 +132,8 @@ function statusClass(status: JobStatus) {
 }
 
 async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const tokenResult = await authClient.token();
-  const token = tokenResult.data?.token;
+  const sessionResult = await authClient.getSession();
+  const token = sessionResult.data?.session?.token;
   if (!token) {
     throw new Error("Your Atlas session could not provide an API token. Sign in again.");
   }
