@@ -581,11 +581,14 @@ export function MarketTerminal() {
   const [sharedBtcPrice, setSharedBtcPrice] = useState<number | null>(null);
   const selectedSymbolRef = useRef(symbol);
   const sharedFeedStatusRef = useRef(sharedFeedStatus);
-  sharedFeedStatusRef.current = sharedFeedStatus;
 
   useEffect(() => {
     selectedSymbolRef.current = symbol;
   }, [symbol]);
+
+  useEffect(() => {
+    sharedFeedStatusRef.current = sharedFeedStatus;
+  }, [sharedFeedStatus]);
 
   const activeTicker = useMemo(
     () => tickers.find((ticker) => ticker.symbol === symbol),
@@ -599,10 +602,12 @@ export function MarketTerminal() {
     let staleTimer: number | null = null;
     let lastEventAt = 0;
     const controller = new AbortController();
-
-    setSharedFeedStatus("checking");
-    setSharedCandle(null);
-    setLivePrice(null);
+    const resetTimer = window.setTimeout(() => {
+      if (!active) return;
+      setSharedFeedStatus("checking");
+      setSharedCandle(null);
+      setLivePrice(null);
+    }, 0);
 
     const scheduleRetry = () => {
       if (!active || retryTimer) return;
@@ -749,6 +754,7 @@ export function MarketTerminal() {
       source?.close();
       if (retryTimer) clearTimeout(retryTimer);
       if (staleTimer) clearInterval(staleTimer);
+      clearTimeout(resetTimer);
     };
   }, [exchange, symbol]);
 
